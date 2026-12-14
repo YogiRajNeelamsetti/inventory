@@ -25,13 +25,13 @@ RUN pip3 install --no-cache-dir -r /app/ml-service/requirements.txt
 COPY ml-service /app/ml-service
 COPY --from=backend-build /app/backend/target/*.jar /app/app.jar
 COPY backend/start-services.sh /app/start-services.sh
-RUN chmod +x /app/start-services.sh
+RUN sed -i 's/\r$//' /app/start-services.sh && chmod +x /app/start-services.sh
 
 EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=75s --retries=3 \
-  CMD curl -fsS http://localhost:5000/actuator/health >/dev/null \
-  && curl -fsS http://localhost:8000/health >/dev/null \
+  CMD curl -fsS "http://127.0.0.1:${PORT:-${SERVER_PORT:-5000}}/actuator/health" >/dev/null \
+  && ( [ "${ENABLE_ML_SERVICE:-true}" != "true" ] || curl -fsS http://127.0.0.1:8000/health >/dev/null ) \
   || exit 1
 
 ENTRYPOINT ["/app/start-services.sh"]

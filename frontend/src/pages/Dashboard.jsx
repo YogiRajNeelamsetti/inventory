@@ -1,219 +1,147 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  TrendingUp,
-  ShoppingBag,
-  Package,
-  AlertTriangle,
-  IndianRupee,
-  FileText,
-  Clock,
-} from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { api } from '../services/api';
-import { formatCurrency } from '../utils/helpers';
-import './Dashboard.css';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Plus, RefreshCw } from "lucide-react";
+import { useApp } from "../context/AppContext";
+import { formatCurrency as money } from "../utils/helpers";
+import "./Dashboard.css";
 
-const Dashboard = () => {
+export default function Dashboard() {
   const { dashboardData, refreshDashboard } = useApp();
-  const [loading, setLoading] = useState(!dashboardData);
-  const navigate = useNavigate();
-
+  const [busy, setBusy] = useState(false);
+  async function refresh() {
+    setBusy(true);
+    try {
+      await refreshDashboard();
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
-    loadData(!dashboardData);
+    refresh();
   }, []);
-
-  const loadData = async (showLoader = true) => {
-    if (showLoader) setLoading(true);
-    await refreshDashboard();
-    if (showLoader) setLoading(false);
-  };
-
-  if (loading) {
+  if (busy && !dashboardData) return <p role="status">Loading shop totals…</p>;
+  if (!dashboardData)
     return (
-      <div className="loading">
-        <div className="spinner" />
+      <div role="alert">
+        Shop totals unavailable.{" "}
+        <button className="btn btn-secondary" disabled={busy} onClick={refresh}>
+          Retry
+        </button>
       </div>
     );
-  }
-
-  if (!dashboardData) {
-    return <div className="alert alert-danger">Failed to load dashboard data</div>;
-  }
-
-  const { today, this_month, inventory, payments } = dashboardData;
-
-  const stats = [
-    {
-      label: "Today's Sales",
-      value: formatCurrency(today.sales),
-      icon: IndianRupee,
-      color: 'red',
-      subtext: `${today.bills} bills`,
-    },
-    {
-      label: "Today's Profit",
-      value: formatCurrency(today.profit),
-      icon: TrendingUp,
-      color: 'blue',
-      subtext: `Cash: ${formatCurrency(today.cash_sales)}`,
-    },
-    {
-      label: 'This Month',
-      value: formatCurrency(this_month.sales),
-      icon: ShoppingBag,
-      color: 'yellow',
-      subtext: `${this_month.bills} bills`,
-    },
-    {
-      label: 'Monthly Profit',
-      value: formatCurrency(this_month.profit),
-      icon: TrendingUp,
-      color: 'green',
-      subtext: `Purchases: ${formatCurrency(this_month.purchases)}`,
-    },
+  const { today, this_month: month, inventory: stock, payments } = dashboardData;
+  const healthy = Math.max(0, stock.total_items - stock.low_stock_items - stock.out_of_stock_items);
+  const groups = [
+    ["In stock", healthy, "/inventory?filter=available"],
+    ["Low stock", stock.low_stock_items, "/inventory?filter=low-stock"],
+    ["Out of stock", stock.out_of_stock_items, "/inventory?filter=out-of-stock"],
   ];
-
-  const alerts = [
-    {
-      label: 'Low Stock Items',
-      value: inventory.low_stock_items,
-      icon: AlertTriangle,
-      color: 'warning',
-      action: () => navigate('/inventory?filter=low-stock'),
-    },
-    {
-      label: 'Out of Stock',
-      value: inventory.out_of_stock_items,
-      icon: Package,
-      color: 'danger',
-      action: () => navigate('/inventory?filter=out-of-stock'),
-    },
-    {
-      label: 'Supplier Dues',
-      value: formatCurrency(payments.pending_supplier_payments),
-      icon: Clock,
-      color: 'warning',
-      action: () => navigate('/transactions?tab=purchases'),
-    },
-    {
-      label: 'Customer Credit',
-      value: formatCurrency(payments.pending_customer_payments),
-      icon: FileText,
-      color: 'info',
-      action: () => navigate('/transactions?tab=sales'),
-    },
-  ];
-
+  const date = new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
   return (
-    <div className="dashboard page-shell">
-      <div className="dashboard-header">
-        <div>
-          <h1 className="page-title">Dashboard</h1>
-          <p className="page-subtitle">Overview of your shop performance</p>
+    <div className="daybook">
+      <div className="page-header">
+        <h1 className="page-title">{date}</h1>
+        <div className="day-actions">
+          <button
+            disabled={busy}
+            className="btn btn-secondary"
+            aria-label="Refresh totals"
+            onClick={refresh}
+          >
+            <RefreshCw size={17} />
+          </button>
+          <Link className="btn btn-primary" to="/billing">
+            <Plus size={18} />
+            New bill
+          </Link>
         </div>
       </div>
-
-      {/* Stats Grid */}
-      <div className="stats-grid">
-        {stats.map((stat, index) => {
-          const Icon = stat.icon;
-          return (
-            <div key={index} className="stat-card">
-              <div className="stat-header">
-                <div className={`stat-icon stat-icon-${stat.color}`}>
-                  <Icon size={24} />
-                </div>
-                <span className="stat-label">{stat.label}</span>
+      <div className="ledger">
+        <section className="takings">
+          <h2>Sales today</h2>
+          <strong>{money(today.sales)}</strong>
+          <Link to="/transactions?tab=sales&date=today">
+            {today.bills} {today.bills === 1 ? "bill" : "bills"} <ArrowUpRight size={16} />
+          </Link>
+          <dl>
+            {[
+              ["Cash", today.cash_sales],
+              ["Digital", today.digital_sales],
+              ["Profit", today.profit],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{money(value)}</dd>
               </div>
-              <div className="stat-value">{stat.value}</div>
-              <div className="stat-subtext">{stat.subtext}</div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Inventory Summary */}
-      <div className="dashboard-section">
-        <div className="section-header">
-          <h2 className="section-title">
-            <Package size={20} />
-            Inventory Overview
-          </h2>
-        </div>
-        <div className="inventory-summary">
-          <div className="summary-item">
-            <span className="summary-label">Total Items</span>
-            <span className="summary-value">{inventory.total_items}</span>
-          </div>
-          <div className="summary-item">
-            <span className="summary-label">Stock Value</span>
-            <span className="summary-value">
-              {formatCurrency(inventory.total_stock_value)}
-            </span>
-          </div>
-          <div className="summary-item">
-            <span className="summary-label">Low Stock</span>
-            <span className="summary-value text-warning">
-              {inventory.low_stock_items}
-            </span>
-          </div>
-          <div className="summary-item">
-            <span className="summary-label">Out of Stock</span>
-            <span className="summary-value text-danger">
-              {inventory.out_of_stock_items}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Alerts Grid */}
-      <div className="alerts-grid">
-        {alerts.map((alert, index) => {
-          const Icon = alert.icon;
-          return (
-            <button
-              key={index}
-              className={`alert-card alert-${alert.color}`}
-              onClick={alert.action}
-            >
-              <div className="alert-icon">
-                <Icon size={20} />
+            ))}
+          </dl>
+        </section>
+        <section className="receipt">
+          <h2>This month</h2>
+          <dl>
+            {[
+              ["Sales", month.sales],
+              ["Purchases", month.purchases],
+              ["Profit", month.profit],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{money(value)}</dd>
               </div>
-              <div className="alert-content">
-                <div className="alert-label">{alert.label}</div>
-                <div className="alert-value">{alert.value}</div>
-              </div>
-            </button>
-          );
-        })}
+            ))}
+          </dl>
+          <Link to="/transactions">
+            View transactions <ArrowUpRight size={16} />
+          </Link>
+        </section>
       </div>
-
-      {/* Payment Summary */}
-      <div className="dashboard-section">
-        <div className="section-header">
-          <h2 className="section-title">
-            <IndianRupee size={20} />
-            Payment Methods (Today)
-          </h2>
-        </div>
-        <div className="payment-summary">
-          <div className="payment-item">
-            <span className="payment-label">Cash</span>
-            <span className="payment-value">
-              {formatCurrency(today.cash_sales)}
-            </span>
+      <div className="day-columns">
+        <section>
+          <h2>Stock on hand</h2>
+          <p>
+            {stock.total_items} items · {money(stock.stock_value ?? stock.total_stock_value)} in stock
+          </p>
+          {stock.total_items > 0 ? (
+            <>
+              <div className="stock-strip" aria-hidden="true">
+                {groups.map(([label, count]) => (
+                  <i key={label} style={{ flex: count }} />
+                ))}
+              </div>
+              {groups.map(([label, count, path]) => (
+                <Link className="ledger-line" key={label} to={path}>
+                  {label}
+                  <b>{count}</b>
+                  <ArrowUpRight size={16} />
+                </Link>
+              ))}
+            </>
+          ) : (
+            <Link className="ledger-line" to="/inventory">
+              Add your first item <ArrowUpRight size={16} />
+            </Link>
+          )}
+        </section>
+        <section>
+          <h2>Outstanding balances</h2>
+          <Link className="ledger-line" to="/transactions?tab=sales">
+            Customer credit<b>{money(payments.pending_customer_payments)}</b>
+            <ArrowUpRight size={16} />
+          </Link>
+          <Link className="ledger-line" to="/transactions?tab=purchases">
+            Supplier dues<b>{money(payments.pending_supplier_payments)}</b>
+            <ArrowUpRight size={16} />
+          </Link>
+          <div className="day-actions">
+            <Link to="/purchases">Record a purchase</Link>
+            <Link to="/analytics">Check demand</Link>
           </div>
-          <div className="payment-item">
-            <span className="payment-label">Digital</span>
-            <span className="payment-value">
-              {formatCurrency(today.digital_sales)}
-            </span>
-          </div>
-        </div>
+        </section>
       </div>
     </div>
   );
-};
-
-export default Dashboard;
+}

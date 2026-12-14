@@ -1,3 +1,5 @@
+import ShopDialog from "../components/ShopDialog";
+import {Link} from "react-router-dom";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Plus, Search, Trash2, User, ShoppingBag } from 'lucide-react';
 import { api } from '../services/api';
@@ -14,12 +16,24 @@ const WALK_IN_CUSTOMER = {
 };
 
 const Billing = () => {
-  const { refreshDashboard } = useApp();
-  const [customer, setCustomer] = useState(null);
-  const [cart, setCart] = useState([]);
+  const { refreshDashboard, user } = useApp();
+  const storageKey = 'checkout:' + user.retailerId;
+  const [pending, setPending] = useState(() => JSON.parse(sessionStorage.getItem(storageKey) || 'null'));
+  const searchInput = useRef(null);
+  const [highlight, setHighlight] = useState(null);
+  const highlightTimer = useRef();
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
+  const draftKey = 'bill:' + user.retailerId;
+  const [draft] = useState(() => JSON.parse(sessionStorage.getItem(draftKey) || '{}'));
+  const [customer, setCustomer] = useState(draft.customer ?? null);
+  const [cart, setCart] = useState(draft.cart ?? []);
   const [quantityDrafts, setQuantityDrafts] = useState({});
-  const [discount, setDiscount] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [discount, setDiscount] = useState(draft.discount ?? 0);
+  const [paymentMethod, setPaymentMethod] = useState(draft.paymentMethod ?? 'cash');
+  useEffect(() => {
+    if(cart.length) sessionStorage.setItem(draftKey,JSON.stringify({cart,discount,customer,paymentMethod}));
+    else sessionStorage.removeItem(draftKey);
+  },[cart,discount,customer,paymentMethod,draftKey]);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -31,7 +45,7 @@ const Billing = () => {
       setSearchResults([]);
       return;
     }
-    const requestId = ++searchRequestId.current;
+    const requestId = searchRequestId.current;
     try {
       const data = await api.getAvailableItems({ search: term });
       if (requestId === searchRequestId.current) {
@@ -44,6 +58,7 @@ const Billing = () => {
 
   const debounceTimer = useRef(null);
   const debouncedSearch = useCallback((term) => {
+    searchRequestId.current++;
     clearTimeout(debounceTimer.current);
     debounceTimer.current = setTimeout(() => searchItems(term), 300);
   }, [searchItems]);
@@ -67,6 +82,12 @@ const Billing = () => {
       delete next[item.id];
       return next;
     });
+    searchRequestId.current++;
+    clearTimeout(debounceTimer.current);
+    searchInput.current?.focus();
+    clearTimeout(highlightTimer.current);
+    setHighlight(item.id);
+    highlightTimer.current = setTimeout(() => setHighlight(null), 420);
     setSearchTerm('');
     setSearchResults([]);
   };
@@ -153,15 +174,25 @@ const Billing = () => {
   };
 
   const handleCheckout = async () => {
-    if (cart.length === 0) {
+    if (!pending && cart.length === 0) {
       setNotice({ type: 'warning', message: 'Please add items to cart before checkout.' });
       return;
     }
 
+    if (loading) return;
+    if (!pending && (discount < 0 || discount > calculateSubtotal())) {
+      setNotice({type:"warning",message:"Enter a discount between zero and the subtotal."});
+      return;
+    }
+    if (!pending && paymentMethod==="credit" && !customer?.id) {
+      setNotice({type:"warning",message:"Select a customer before creating a credit bill."});
+      return;
+    }
     setNotice(null);
     setLoading(true);
     try {
-      const saleData = {
+      const saleData = pending ?? {
+        checkout_key: crypto.randomUUID(),
         customer_id: customer?.id || null,
         sale_date: new Date().toISOString(),
         items: cart.map(item => ({
@@ -174,13 +205,18 @@ const Billing = () => {
         total_amount: parseFloat(calculateSubtotal()),
         final_amount: parseFloat(calculateTotal()), 
         payment_method: paymentMethod,
-        payment_status: 'paid',
-        paid_amount: calculateTotal()
+        payment_status: paymentMethod === 'credit' && calculateTotal()>0 ? 'pending' : 'paid',
+        paid_amount: paymentMethod === 'credit' ? 0 : calculateTotal()
       };
 
-        await api.createSale(saleData);
-        await refreshDashboard();
-        setNotice({ type: 'success', message: 'Bill created successfully.' });
+      sessionStorage.setItem(storageKey, JSON.stringify(saleData));
+      setPending(saleData);
+      const { data: { sale } } = await api.createSale(saleData);
+      sessionStorage.removeItem(draftKey);
+      sessionStorage.removeItem(storageKey);
+      setPending(null);
+      setNotice({ type: 'success', message: `Receipt ${sale.bill_number || sale.id} · ${formatCurrency(sale.final_amount)}` });
+      void refreshDashboard().catch(() => console.warn('Dashboard refresh delayed'));
       
       // Reset form
       setCart([]);
@@ -189,48 +225,58 @@ const Billing = () => {
       setCustomer(null);
       setPaymentMethod('cash');
     } catch (error) {
-      setNotice({ type: 'danger', message: handleApiError(error) });
+      if ([400,404,409,422].includes(error.httpStatus)) {
+        sessionStorage.removeItem(storageKey);
+        setPending(null);
+        setNotice({ type: 'danger', message: handleApiError(error) });
+      } else {
+        setNotice({ type: 'warning', message: 'Receipt unconfirmed. Retry the same bill to recover it.' });
+      }
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
     <div className="billing-page page-shell">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Billing / Point of Sale</h1>
-          <p className="page-subtitle">Create customer bills and process sales</p>
+          <h1 className="page-title">New bill</h1>
         </div>
       </div>
 
       {notice && (
         <div className={`alert alert-${notice.type} billing-notice`} role="status" aria-live="polite">
-          {notice.message}
+          {notice.message} {notice.type==="success" && notice.message.startsWith("Receipt ") && <Link to="/transactions?tab=sales&date=today">View today’s bills</Link>}
         </div>
       )}
 
-      <div className="billing-grid">
+      {pending && <button className="btn btn-primary" disabled={loading} onClick={handleCheckout}>
+        {loading ? 'Checking sale status…' : 'Retry bill · ' + formatCurrency(pending.final_amount)}
+      </button>}
+      <div className="billing-grid" inert={pending ? '' : undefined}>
         {/* Left Panel - Cart */}
         <div className="cart-panel">
           <div className="card">
             <div className="card-header">
               <h3 className="card-title">
                 <ShoppingBag size={20} />
-                Shopping Cart ({cart.length} items)
+                Items ({cart.length})
               </h3>
             </div>
 
+            {cart.length>0 && <p className="bill-hint">Saved in this tab · <Link to="/inventory">Check stock</Link></p>}
             {/* Customer Info */}
             <CustomerSearch customer={customer} setCustomer={setCustomer} onNotice={setNotice} />
 
             {/* Item Search */}
             <div className="form-group billing-search-group">
-              <label className="form-label">Search Items</label>
+              <label htmlFor="item-search" className="form-label">Find an item</label>
               <input
                 type="text"
                 className="input"
                 placeholder="Search by name, SKU, or barcode..."
-                value={searchTerm}
+                id="item-search" ref={searchInput} value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
                   debouncedSearch(e.target.value);
@@ -272,7 +318,7 @@ const Billing = () => {
                 </div>
               ) : (
                 cart.map((item) => (
-                  <div key={item.item_id} className="cart-item">
+                  <div key={item.item_id} className={highlight === item.item_id ? "cart-item added" : "cart-item"}>
                     <div className="cart-item-info">
                       <div className="cart-item-name">{item.item_name}</div>
                       <div className="cart-item-price">
@@ -282,7 +328,7 @@ const Billing = () => {
                     <div className="cart-item-controls">
                       <input
                         type="number"
-                        className="input billing-qty-input"
+                        aria-label={"Quantity for " + item.item_name} className="input billing-qty-input"
                         value={quantityDrafts[item.item_id] ?? String(item.quantity)}
                         onChange={(e) => handleQuantityInputChange(item.item_id, e.target.value)}
                         onBlur={() => handleQuantityInputBlur(item.item_id)}
@@ -293,7 +339,7 @@ const Billing = () => {
                         {formatCurrency(item.quantity * item.unit_price)}
                       </div>
                       <button
-                        className="btn-icon"
+                        aria-label={"Remove " + item.item_name} className="btn-icon"
                         onClick={() => removeFromCart(item.item_id)}
                       >
                         <Trash2 size={16} />
@@ -310,7 +356,7 @@ const Billing = () => {
         <div className="summary-panel">
           <div className="card">
             <div className="card-header">
-              <h3 className="card-title">Bill Summary</h3>
+              <h3 className="card-title">Bill summary</h3>
             </div>
 
             <div className="summary-row">
@@ -319,11 +365,11 @@ const Billing = () => {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Discount (₹)</label>
+              <label htmlFor="discount" className="form-label">Discount (₹)</label>
               <input
                 type="number"
                 className="input"
-                value={discount}
+                id="discount" value={discount}
                 onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
                 min="0"
                 step="0.01"
@@ -336,10 +382,10 @@ const Billing = () => {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Payment Method</label>
+              <label htmlFor="payment-method" className="form-label">Payment method</label>
               <select
                 className="select"
-                value={paymentMethod}
+                id="payment-method" value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
               >
                 <option value="cash">Cash</option>
@@ -350,7 +396,7 @@ const Billing = () => {
             </div>
 
             <button
-              className="btn btn-primary w-full btn-lg"
+              className="btn btn-primary w-full btn-lg checkout-action"
               onClick={handleCheckout}
               disabled={loading || cart.length === 0}
             >
@@ -459,7 +505,7 @@ const CustomerSearch = ({ customer, setCustomer, onNotice }) => {
                 onClick={handleAddNewCustomer}
                 title="Add New Customer"
               >
-                <Plus size={16} />
+                <Plus size={16} /> Customer
               </button>
               <button
                 className="btn btn-secondary walk-in-btn"
@@ -584,10 +630,10 @@ const AddCustomerModal = ({ initialName = '', onClose, onSuccess, onNotice }) =>
   };
 
   return (
-    <div className="modal-overlay">
+    <ShopDialog onClose={onClose}>
       <div className="modal">
         <div className="modal-header">
-          <h2>Add New Customer</h2>
+          <h2 id="shop-dialog-title">Add New Customer</h2>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
@@ -646,7 +692,7 @@ const AddCustomerModal = ({ initialName = '', onClose, onSuccess, onNotice }) =>
           </div>
         </form>
       </div>
-    </div>
+    </ShopDialog>
   );
 };
 

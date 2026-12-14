@@ -55,14 +55,16 @@ const Transactions = () => {
     ? searchParams.get('tab')
     : 'sales';
 
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const activeTab = initialTab;
+  const setActiveTab = tab => setSearchParams({tab,date:dateFilter});
   const [sales, setSales] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [dateFilter, setDateFilter] = useState('all');
+  const dateFilter = ['today','week','month','year'].includes(searchParams.get('date')) ? searchParams.get('date') : 'all';
+  const setDateFilter = date => setSearchParams({tab:activeTab,date});
   const [showDateDropdown, setShowDateDropdown] = useState(false);
 
   const [salesSort, setSalesSort] = useState(SALES_DEFAULT_SORT);
@@ -104,7 +106,7 @@ const Transactions = () => {
   }, []);
 
   useEffect(() => {
-    setSearchParams({ tab: activeTab }, { replace: true });
+    clearTimeout(searchTimer.current);
     setError('');
     setFeedback(null);
     if (activeTab === 'sales') {
@@ -246,8 +248,7 @@ const Transactions = () => {
     <div className="transactions-page page-shell">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Transaction History</h1>
-          <p className="page-subtitle">Review sales, purchases and payments</p>
+          <h1 className="page-title">Transactions</h1>
         </div>
       </div>
 
@@ -506,7 +507,7 @@ const SalesHistory = ({
       </div>
 
       <div className="table-container">
-        <table className="table">
+        <table className="table shop-table">
           <thead>
             <tr>
               <th>
@@ -559,23 +560,23 @@ const SalesHistory = ({
           <tbody>
             {visibleSales.map((sale) => (
               <tr key={sale.id}>
-                <td>
+                <td data-label="Bill Number">
                   <strong>{sale.bill_number}</strong>
                 </td>
-                <td>{sale.customer_name || 'Walk-in'}</td>
-                <td className="text-muted">{formatDateTime(sale.sale_date)}</td>
-                <td>{sale.items_count} items</td>
-                <td>{formatCurrency(sale.total_amount)}</td>
-                <td className="text-muted">
+                <td data-label="Customer">{sale.customer_name || 'Walk-in'}</td>
+                <td data-label="Date" className="text-muted">{formatDateTime(sale.sale_date)}</td>
+                <td data-label="Items">{sale.items_count} items</td>
+                <td data-label="Amount">{formatCurrency(sale.total_amount)}</td>
+                <td data-label="Discount" className="text-muted">
                   {sale.discount > 0 ? formatCurrency(sale.discount) : '-'}
                 </td>
-                <td>
+                <td data-label="Final Amount">
                   <strong className="text-success">{formatCurrency(sale.final_amount)}</strong>
                 </td>
-                <td>
+                <td data-label="Payment">
                   <span className="badge badge-blue">{sale.payment_method}</span>
                 </td>
-                <td>
+                <td data-label="Status">
                   <span className={`badge badge-${getPaymentStatusColor(sale.payment_status)}`}>
                     {sale.payment_status}
                   </span>
@@ -739,7 +740,7 @@ const PurchaseHistory = ({
       </div>
 
       <div className="table-container">
-        <table className="table">
+        <table className="table shop-table">
           <thead>
             <tr>
               <th>
@@ -793,20 +794,20 @@ const PurchaseHistory = ({
           <tbody>
             {visiblePurchases.map((purchase) => (
               <tr key={purchase.id}>
-                <td>
+                <td data-label="Order ID">
                   <strong>PO-{purchase.id}</strong>
                 </td>
-                <td>{purchase.supplier_name}</td>
-                <td className="text-muted">{formatDate(purchase.order_date)}</td>
-                <td>{purchase.items_count} items</td>
-                <td>
+                <td data-label="Supplier">{purchase.supplier_name}</td>
+                <td data-label="Date" className="text-muted">{formatDate(purchase.order_date)}</td>
+                <td data-label="Items">{purchase.items_count} items</td>
+                <td data-label="Total Amount">
                   <strong>{formatCurrency(purchase.total_amount)}</strong>
                 </td>
-                <td className="text-success">{formatCurrency(purchase.paid_amount)}</td>
-                <td className="text-danger">
+                <td data-label="Paid Amount" className="text-success">{formatCurrency(purchase.paid_amount)}</td>
+                <td data-label="Pending" className="text-danger">
                   {purchase.pending_amount > 0 ? formatCurrency(purchase.pending_amount) : '-'}
                 </td>
-                <td>
+                <td data-label="Status">
                   <span className={`badge badge-${
                     purchase.status === 'received' ? 'green' :
                       purchase.status === 'pending' ? 'orange' : 'red'
@@ -814,7 +815,7 @@ const PurchaseHistory = ({
                     {purchase.status}
                   </span>
                 </td>
-                <td>
+                <td data-label="Payment">
                   <span className={`badge badge-${
                     purchase.payment_status === 'paid' ? 'green' :
                       purchase.payment_status === 'partial' ? 'orange' : 'red'
@@ -822,7 +823,7 @@ const PurchaseHistory = ({
                     {purchase.payment_status}
                   </span>
                 </td>
-                <td>
+                <td data-label="Actions">
                   {purchase.status === 'pending' && (
                     <button
                       className="btn btn-sm btn-primary"

@@ -1,152 +1,83 @@
-import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  ShoppingCart,
-  Package,
-  FileText,
-  ArrowLeftRight,
-  Menu,
-  X,
-  LogOut,
-  Store,
-  Sun,
-  Moon,
-  BarChart2,
-} from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { useTheme } from '../context/ThemeContext';
-import './Layout.css';
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Sun, Moon, Menu, X, LogOut, Store } from "lucide-react";
+import { useApp } from "../context/AppContext";
+import { useTheme } from "../context/ThemeContext";
+import "./Layout.css";
 
-const Layout = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 768 : true));
+const destinations = [
+  ["/", "Today"],
+  ["/billing", "Billing"],
+  ["/inventory", "Stock"],
+  ["/reorders", "Replenish"],
+  ["/purchases", "Purchases"],
+  ["/transactions", "Transactions"],
+  ["/analytics", "Forecasts"],
+];
+
+export default function Layout() {
   const { theme, toggleTheme } = useTheme();
-  const { logout } = useApp();
-  const navigate = useNavigate();
+  const { logout, user } = useApp();
+  const [open, setOpen] = useState(false);
+  const menu = useRef(null);
+  const { pathname } = useLocation();
 
   useEffect(() => {
-    let wasDesktop = window.innerWidth > 768;
-
-    const handleResize = () => {
-      const isDesktop = window.innerWidth > 768;
-      if (isDesktop !== wasDesktop) {
-        setSidebarOpen(isDesktop);
-        wasDesktop = isDesktop;
-      }
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
-  const menuItems = [
-    { path: '/', icon: LayoutDashboard, label: 'Dashboard' },
-    { path: '/purchases', icon: ShoppingCart, label: 'Purchases' },
-    { path: '/billing', icon: FileText, label: 'Billing' },
-    { path: '/inventory', icon: Package, label: 'Inventory' },
-    { path: '/transactions', icon: ArrowLeftRight, label: 'Transactions' },
-    { path: '/analytics', icon: BarChart2, label: 'Ml Analytics'},
-  ];
+    setOpen(false);
+    window.scrollTo(0, 0);
+    document.title = (destinations.find(([path]) => path === pathname)?.[1] || "Shop") + " · RetailFlow";
+  }, [pathname]);
 
   return (
-    <div className={`layout ${sidebarOpen ? 'sidebar-expanded' : 'sidebar-collapsed'}`}>
-      {/* Sidebar */}
-      <aside
-        className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}
-        role="navigation"
-        aria-label="Main sidebar navigation"
-      >
-        <div className="sidebar-header">
-          <div className="sidebar-brand">
-            <Store size={32} />
-            <div>
-              <h1 className="brand-title">RetailFlow</h1>
-              <p className="brand-subtitle">Retail Operations Suite</p>
-            </div>
-          </div>
-        </div>
-
-        <nav className="sidebar-nav">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                className={({ isActive }) =>
-                  `nav-item ${isActive ? 'nav-item-active' : ''}`
-                }
-                onClick={() => {
-                  // close sidebar by default on mobile
-                  if (window.innerWidth <= 768) {
-                    setSidebarOpen(false);
-                  }
-                }}
-              >
-                <Icon size={20} />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-footer">
-          <button className="btn btn-ghost w-full" onClick={handleLogout}>
-            <LogOut size={18} />
-            <span>Logout</span>
+    <div
+      className="shop"
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          menu.current.focus();
+        }
+      }}
+    >
+      <header className="shop-bar">
+        <div className="shop-inner">
+          <Link to="/" className="shop-mark" onClick={() => setOpen(false)}>
+            <Store size={26} />
+            RetailFlow
+          </Link>
+          <button
+            ref={menu}
+            className="shop-menu"
+            aria-controls="shop-nav"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            aria-label={open ? "Close menu" : "Open menu"}
+          >
+            {open ? <X /> : <Menu />}
           </button>
-        </div>
-      </aside>
-
-      {/* Overlay for mobile screens */}
-      <div 
-        className={`sidebar-overlay ${sidebarOpen ? 'sidebar-overlay-visible' : ''}`} 
-        onClick={() => setSidebarOpen(false)} 
-      />
-
-      {/* Main Content */}
-      <div className="main-content">
-        <header className="header">
-          <div className="header-left">
+          <nav id="shop-nav" aria-label="Shop" className={open ? "expanded" : ""}>
+            {destinations.map(([path, label]) => (
+              <NavLink key={path} end to={path} onClick={() => setOpen(false)}>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="shop-tools">
+            <span>{user.businessName || user.email}</span>
             <button
-              className="btn-icon menu-toggle"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-            >
-              {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
-
-            <div
-              className={`header-brand-inline ${sidebarOpen ? 'header-brand-hidden' : 'header-brand-visible'}`}
-              aria-hidden={sidebarOpen}
-            >
-              <Store size={20} />
-              <span className="header-brand-text">RetailFlow</span>
-            </div>
-          </div>
-          
-          <div className="header-actions">
-            <button
-              className="btn-icon theme-toggle"
               onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              aria-label={"Switch to " + (theme === "dark" ? "light" : "dark") + " theme"}
             >
-              {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <button onClick={logout} title="Sign out" aria-label="Sign out">
+              <LogOut size={18} />
             </button>
           </div>
-        </header>
-
-        <main className="content">
-          <Outlet />
-        </main>
-      </div>
+        </div>
+      </header>
+      <main className="shop-main">
+        <Outlet />
+      </main>
     </div>
   );
-};
-
-export default Layout;
+}

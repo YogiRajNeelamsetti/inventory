@@ -1,5 +1,5 @@
 // src/services/mlApi.js
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api');
 const REQUEST_TIMEOUT_MS = 30000;
 
 const httpRequest = async (method, endpoint, data = null) => {
@@ -52,6 +52,7 @@ export const getForecast = async (itemId, days = 30) => {
   const res = await httpRequest('GET', `/forecast/item/${itemId}`, { days });
   const d = res?.data?.decision ?? {};
   return {
+    ...d,
     item_id:    d.item_id    ?? 0,
     item_name:  d.item_name  ?? '',
     daily_sale: d.daily_sale ?? 0,

@@ -1,5 +1,6 @@
+import Reorders from './pages/Reorders';
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -14,6 +15,7 @@ import { LoadingState } from './components/FeedbackState';
 import { ThemeProvider } from './context/ThemeContext';
 
 const ProtectedRoute = ({ children }) => {
+  const location = useLocation();
   const { user, loading } = useApp();
 
   if (loading) {
@@ -21,7 +23,7 @@ const ProtectedRoute = ({ children }) => {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{returnTo: location.pathname + location.search}} replace />;
   }
 
   return children;
@@ -44,6 +46,7 @@ function App() {
               }
             >
               <Route index element={<Dashboard />} />
+              <Route path="reorders" element={<Reorders />} />
               <Route path="purchases" element={<Purchases />} />
               <Route path="billing" element={<Billing />} />
               <Route path="inventory" element={<Inventory />} />

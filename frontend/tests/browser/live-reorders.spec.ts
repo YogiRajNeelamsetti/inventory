@@ -1,0 +1,26 @@
+import {test,expect} from '@playwright/test';
+import fs from 'node:fs';
+test('real API draft editing, confirmation and receipt',async({page})=>{
+ test.skip(!process.env.RETAIL_FIXTURE,'Needs disposable backend and fixture from release-http.cjs');
+ const fixture=JSON.parse(fs.readFileSync(process.env.RETAIL_FIXTURE!,'utf8'));
+ await page.addInitScript(token=>localStorage.authToken=token,fixture.token);
+ await page.goto('/reorders');
+ await page.getByRole('checkbox',{name:'Select '+fixture.itemName}).check();
+ await page.getByLabel('Supplier for '+fixture.itemName).selectOption(String(fixture.supplierId));
+ await page.getByLabel('Quantity for '+fixture.itemName).fill('4');
+ await page.getByRole('button',{name:'Save supplier drafts'}).click();
+ const link=page.getByRole('link',{name:/Draft #.*Awaiting review/}).first();
+ await expect(link).toBeVisible();await link.click();
+ await page.getByLabel('Quantity for item '+fixture.itemId).fill('5');
+ await page.getByRole('button',{name:'Save changes'}).click();
+ await page.reload();
+ await expect(page.getByLabel('Quantity for item '+fixture.itemId)).toHaveValue('5');
+ await page.getByRole('button',{name:'Confirm purchase order'}).click();
+ await page.getByRole('link',{name:'View and receive purchase →'}).click();
+ const dialog=page.getByRole('dialog');
+ await expect(dialog).toBeVisible();
+ await dialog.getByRole('button',{name:'Mark Received'}).click();
+ await expect(dialog.getByText('received',{exact:true}).first()).toBeVisible();
+ const response=await page.request.get('/api/items/'+fixture.itemId,{headers:{Authorization:'Bearer '+fixture.token}});
+ expect((await response.json()).data.item.current_stock).toBe(13);
+});

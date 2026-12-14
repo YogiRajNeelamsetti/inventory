@@ -1,0 +1,33 @@
+const assert=require("node:assert/strict");
+const base=process.env.TEST_BASE_URL;
+if(!base||!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))throw Error("TEST_BASE_URL must name a disposable local test service");
+(async()=>{
+ const health=await fetch(base+"/actuator/health");assert.equal(health.status,200);
+ const call=async(path,method="GET",body,token)=>{
+  const res=await fetch(base+"/api"+path,{method,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});
+  const text=await res.text();const data=text?JSON.parse(text):{};return {status:res.status,...data};
+ };
+ assert.equal((await call("/reorders")).status,401);
+ const suffix=crypto.randomUUID().slice(0,8);
+ const account=await call("/auth/register","POST",{email:suffix+"@release.test",password:"ReleaseTest123!",owner_name:"Test owner",business_name:"Release shop",phone_number:"9"+String(Math.floor(Math.random()*1e9)).padStart(9,"0")});
+ assert.equal(account.status,200,JSON.stringify(account));const token=account.data.token;
+ const supplier=await call("/suppliers","POST",{company_name:"Test supplier "+suffix},token);
+ assert.equal(supplier.status,200,JSON.stringify(supplier));
+ const supplierId=supplier.data.supplier.id;
+ const item=await call("/items","POST",{name:"Tea "+suffix,unit:"packs",purchase_price:5,selling_price:10,current_stock:1,reorder_point:8},token);
+ assert.equal(item.status,200,JSON.stringify(item));const itemId=item.data.item.id;
+ const suggestions=await call("/reorders","GET",null,token);
+ assert.equal(suggestions.status,200,JSON.stringify(suggestions));
+ assert.equal(suggestions.data.items.find(i=>i.id===itemId).suggested,7);
+ const body={request_key:crypto.randomUUID(),order:{supplier_id:supplierId,items:[{item_id:itemId,quantity:7,unit_price:5}]}};
+ const draft=await call("/reorders/drafts","POST",body,token);
+ assert.equal(draft.status,200,JSON.stringify(draft));
+ const retry=await call("/reorders/drafts","POST",body,token);assert.equal(retry.data.id,draft.data.id);
+ const conf=await call("/reorders/drafts/"+draft.data.id+"/confirm","POST",{review:draft.data.review},token);
+ assert.equal(conf.status,200,JSON.stringify(conf));
+ const receive=()=>call("/purchase-orders/"+conf.data.order_id+"/status","PATCH",{status:"received"},token);
+ const received=await Promise.all([receive(),receive()]);received.forEach(r=>assert.equal(r.status,200,JSON.stringify(r)));
+ const stock=await call("/items/"+itemId,"GET",null,token);assert.equal(stock.data.item.current_stock,8);
+ console.log("HTTP registration, ownership, suggestions, draft retry, confirmation and receipt PASS");
+ if(process.env.TEST_FIXTURE_PATH)require("node:fs").writeFileSync(process.env.TEST_FIXTURE_PATH,JSON.stringify({token,itemId,supplierId,itemName:"Tea "+suffix,supplierName:"Test supplier "+suffix}));
+})().catch(e=>{console.error(e);process.exitCode=1});

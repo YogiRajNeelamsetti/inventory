@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import {
   Store, Mail, Phone, Lock, Eye, EyeOff, User, Building2,
@@ -46,7 +46,9 @@ const AuthPage = ({ initialView = 'login' }) => {
   const googleRenderFrame = useRef(null);
   const googleRenderedWidth = useRef(0);
 
-  const [view, setView] = useState(initialView);
+  const view = initialView;
+  const { state } = useLocation();
+  const destination = /^\/(?!\/)/.test(state?.returnTo) ? state.returnTo : '/';
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -121,8 +123,8 @@ const AuthPage = ({ initialView = 'login' }) => {
   }, []);
 
   useEffect(() => {
-    if (user) navigate('/', { replace: true });
-  }, [user, navigate]);
+    if (user) navigate(destination, { replace: true });
+  }, [user, navigate, destination]);
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || googleInitialized.current) return;
@@ -284,7 +286,7 @@ const AuthPage = ({ initialView = 'login' }) => {
   };
 
   const switchView = (newView) => {
-    setView(newView);
+    navigate('/'+newView, {state});
     setError('');
     setShowPassword(false);
     setShowConfirmPassword(false);
@@ -331,28 +333,11 @@ const AuthPage = ({ initialView = 'login' }) => {
       {/* Brand / Left Side */}
       <div className="auth-brand">
         <div className="auth-brand-content">
-          <div className="auth-brand-icon">
-            <Store />
-          </div>
-          <h1>RetailFlow</h1>
-          <p>A professional retail operations platform for modern stores</p>
-          <div className="auth-brand-features">
-            <div className="auth-brand-feature">
-              <BarChart3 /> <span>Real-time sales analytics & dashboard</span>
-            </div>
-            <div className="auth-brand-feature">
-              <Package /> <span>Inventory tracking with low-stock alerts</span>
-            </div>
-            <div className="auth-brand-feature">
-              <ShieldCheck /> <span>Secure multi-tenant data isolation</span>
-            </div>
-            <div className="auth-brand-feature">
-              <CheckCircle2 /> <span>Purchase orders & supplier management</span>
-            </div>
-          </div>
+          <div className="shop-mark"><Store size={32}/>RetailFlow</div>
+          <h1>From the first bill to closing time.</h1>
+          <p>Track sales, restock shelves and settle supplier balances in one place.</p>
         </div>
       </div>
-
       {/* Form / Right Side */}
       <div className="auth-form-side">
         <button className="auth-theme-toggle" onClick={toggleTheme} title="Toggle theme">
@@ -370,10 +355,10 @@ const AuthPage = ({ initialView = 'login' }) => {
 
             <form className="auth-form" onSubmit={handleLoginSubmit}>
               <div className="form-group">
-                <label className="form-label">Email or Phone Number</label>
+                <label htmlFor="auth-email-or-phone-number" className="form-label">Email or Phone Number</label>
                 <div className="auth-input-wrapper">
                   <span className="auth-input-icon"><Mail /></span>
-                  <input
+                  <input id="auth-email-or-phone-number"
                     type="text"
                     className="input"
                     placeholder="you@example.com or 9876543210"
@@ -385,10 +370,10 @@ const AuthPage = ({ initialView = 'login' }) => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Password</label>
+                <label htmlFor="auth-password" className="form-label">Password</label>
                 <div className="auth-input-wrapper">
                   <span className="auth-input-icon"><Lock /></span>
-                  <input
+                  <input id="auth-password"
                     type={showPassword ? 'text' : 'password'}
                     className="input"
                     placeholder="Enter your password"
@@ -396,7 +381,7 @@ const AuthPage = ({ initialView = 'login' }) => {
                     onChange={e => setLoginForm({ ...loginForm, password: e.target.value })}
                     autoComplete="current-password"
                   />
-                  <button type="button" className="auth-password-toggle" onClick={() => setShowPassword(!showPassword)}>
+                  <button type="button" aria-label="Toggle password visibility" className="auth-password-toggle" onClick={() => setShowPassword(!showPassword)}>
                     {showPassword ? <EyeOff /> : <Eye />}
                   </button>
                 </div>
@@ -407,9 +392,9 @@ const AuthPage = ({ initialView = 'login' }) => {
               </button>
             </form>
 
-            <div className="auth-divider">or</div>
+            {GOOGLE_CLIENT_ID && <div className="auth-divider">or</div>}
 
-            {renderGoogleAuthBlock()}
+            {GOOGLE_CLIENT_ID && renderGoogleAuthBlock()}
 
             <div className="auth-switch">
               Don't have an account?
@@ -428,10 +413,10 @@ const AuthPage = ({ initialView = 'login' }) => {
             <form className="auth-form" onSubmit={handleRegisterSubmit}>
               <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Owner Name *</label>
+                  <label htmlFor="auth-owner-name" className="form-label">Owner Name *</label>
                   <div className="auth-input-wrapper">
                     <span className="auth-input-icon"><User /></span>
-                    <input
+                    <input id="auth-owner-name"
                       type="text"
                       className="input"
                       placeholder="Rajesh Sharma"
@@ -441,10 +426,10 @@ const AuthPage = ({ initialView = 'login' }) => {
                   </div>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Business Name *</label>
+                  <label htmlFor="auth-business-name" className="form-label">Business Name *</label>
                   <div className="auth-input-wrapper">
                     <span className="auth-input-icon"><Building2 /></span>
-                    <input
+                    <input id="auth-business-name"
                       type="text"
                       className="input"
                       placeholder="Sharma General Store"
@@ -457,10 +442,10 @@ const AuthPage = ({ initialView = 'login' }) => {
 
               <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Email Address *</label>
+                  <label htmlFor="auth-email-address" className="form-label">Email Address *</label>
                   <div className="auth-input-wrapper">
                     <span className="auth-input-icon"><Mail /></span>
-                    <input
+                    <input id="auth-email-address"
                       type="email"
                       className="input"
                       placeholder="you@example.com"
@@ -471,10 +456,10 @@ const AuthPage = ({ initialView = 'login' }) => {
                   </div>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Phone Number *</label>
+                  <label htmlFor="auth-phone-number" className="form-label">Phone Number *</label>
                   <div className="auth-input-wrapper">
                     <span className="auth-input-icon"><Phone /></span>
-                    <input
+                    <input id="auth-phone-number"
                       type="tel"
                       className="input"
                       placeholder="9876543210"
@@ -488,10 +473,10 @@ const AuthPage = ({ initialView = 'login' }) => {
 
               <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Password *</label>
+                  <label htmlFor="auth-password" className="form-label">Password *</label>
                   <div className="auth-input-wrapper">
                     <span className="auth-input-icon"><Lock /></span>
-                    <input
+                    <input id="auth-password"
                       type={showPassword ? 'text' : 'password'}
                       className="input"
                       placeholder="12+ chars with upper, lower, number & symbol"
@@ -499,7 +484,7 @@ const AuthPage = ({ initialView = 'login' }) => {
                       onChange={e => setRegisterForm({ ...registerForm, password: e.target.value })}
                       autoComplete="new-password"
                     />
-                    <button type="button" className="auth-password-toggle" onClick={() => setShowPassword(!showPassword)}>
+                    <button type="button" aria-label="Toggle password visibility" className="auth-password-toggle" onClick={() => setShowPassword(!showPassword)}>
                       {showPassword ? <EyeOff /> : <Eye />}
                     </button>
                   </div>
@@ -515,10 +500,10 @@ const AuthPage = ({ initialView = 'login' }) => {
                   )}
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Confirm Password *</label>
+                  <label htmlFor="auth-confirm-password" className="form-label">Confirm Password *</label>
                   <div className="auth-input-wrapper">
                     <span className="auth-input-icon"><Lock /></span>
-                    <input
+                    <input id="auth-confirm-password"
                       type={showConfirmPassword ? 'text' : 'password'}
                       className="input"
                       placeholder="Re-enter password"
@@ -526,7 +511,7 @@ const AuthPage = ({ initialView = 'login' }) => {
                       onChange={e => setRegisterForm({ ...registerForm, confirmPassword: e.target.value })}
                       autoComplete="new-password"
                     />
-                    <button type="button" className="auth-password-toggle" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
+                    <button type="button" aria-label="Toggle password visibility" className="auth-password-toggle" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
                       {showConfirmPassword ? <EyeOff /> : <Eye />}
                     </button>
                   </div>
@@ -535,10 +520,10 @@ const AuthPage = ({ initialView = 'login' }) => {
 
               <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Address</label>
+                  <label htmlFor="auth-address" className="form-label">Address</label>
                   <div className="auth-input-wrapper">
                     <span className="auth-input-icon"><MapPin /></span>
-                    <input
+                    <input id="auth-address"
                       type="text"
                       className="input"
                       placeholder="Shop address (optional)"
@@ -548,10 +533,10 @@ const AuthPage = ({ initialView = 'login' }) => {
                   </div>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">GST Number</label>
+                  <label htmlFor="auth-gst-number" className="form-label">GST Number</label>
                   <div className="auth-input-wrapper">
                     <span className="auth-input-icon"><FileText /></span>
-                    <input
+                    <input id="auth-gst-number"
                       type="text"
                       className="input"
                       placeholder="GSTIN (optional)"
@@ -567,9 +552,9 @@ const AuthPage = ({ initialView = 'login' }) => {
               </button>
             </form>
 
-            <div className="auth-divider">or</div>
+            {GOOGLE_CLIENT_ID && <div className="auth-divider">or</div>}
 
-            {renderGoogleAuthBlock()}
+            {GOOGLE_CLIENT_ID && renderGoogleAuthBlock()}
 
             <div className="auth-switch">
               Already have an account?

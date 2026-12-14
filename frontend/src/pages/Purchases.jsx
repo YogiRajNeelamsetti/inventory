@@ -1,3 +1,5 @@
+import ShopDialog from "../components/ShopDialog";
+import {Link,useSearchParams} from "react-router-dom";
 import React, { useState, useEffect } from 'react';
 import {
   Plus,
@@ -13,13 +15,15 @@ import { formatCurrency, formatDate, handleApiError } from '../utils/helpers';
 import './Purchases.css';
 
 const Purchases = () => {
-  const [activeTab, setActiveTab] = useState('orders');
+  const [params,setParams] = useSearchParams();
+  const activeTab = params.get('tab')==='suppliers'?'suppliers':'orders';
+  const setActiveTab = tab => setParams({tab});
   const [suppliers, setSuppliers] = useState([]);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showSupplierModal, setShowSupplierModal] = useState(false);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
-  const [selectedOrderId, setSelectedOrderId] = useState(null);
+  const [selectedOrderId, setSelectedOrderId] = useState(Number(params.get("order"))||null);
   const [selectedSupplierId, setSelectedSupplierId] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
@@ -64,10 +68,10 @@ const Purchases = () => {
     <div className="purchases-page page-shell">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Purchase Management</h1>
-          <p className="page-subtitle">Manage suppliers and purchase orders</p>
+          <h1 className="page-title">Purchases</h1>
         </div>
         <div className="flex gap-2">
+          <Link className="btn btn-secondary" to="/reorders">Replenish stock</Link>
           <button
             className="btn btn-secondary"
             onClick={() => setShowSupplierModal(true)}
@@ -132,6 +136,7 @@ const Purchases = () => {
           onClose={() => setShowSupplierModal(false)}
           onSuccess={() => {
             setShowSupplierModal(false);
+            setActiveTab("suppliers");
             loadSuppliers();
             setFeedback({ type: 'success', message: 'Supplier added successfully.' });
           }}
@@ -144,6 +149,7 @@ const Purchases = () => {
           onClose={() => setShowPurchaseModal(false)}
           onSuccess={() => {
             setShowPurchaseModal(false);
+            setActiveTab("orders");
             loadPurchaseOrders();
             setFeedback({ type: 'success', message: 'Purchase order created successfully.' });
           }}
@@ -195,7 +201,7 @@ const SuppliersList = ({ suppliers, loading, onRowClick }) => {
 
   return (
     <div className="table-container">
-      <table className="table">
+      <table className="table shop-table">
         <thead>
           <tr>
             <th>Company Name</th>
@@ -210,17 +216,19 @@ const SuppliersList = ({ suppliers, loading, onRowClick }) => {
             <tr
               key={supplier.id}
               className="table-row-clickable"
+              tabIndex={0}
+              onKeyDown={event => {if(event.key==='Enter' && event.target===event.currentTarget) onRowClick(supplier.id)}}
               onClick={() => onRowClick(supplier.id)}
             >
-              <td>
+              <td data-label="Company Name">
                 <strong>{supplier.company_name}</strong>
               </td>
-              <td>{supplier.contact_person}</td>
-              <td>{supplier.phone}</td>
-              <td>
+              <td data-label="Contact Person">{supplier.contact_person}</td>
+              <td data-label="Phone">{supplier.phone}</td>
+              <td data-label="GST Number">
                 <code className="text-muted">{supplier.gst_number}</code>
               </td>
-              <td className="text-muted">{supplier.address}</td>
+              <td data-label="Address" className="text-muted">{supplier.address}</td>
             </tr>
           ))}
         </tbody>
@@ -270,7 +278,7 @@ const PurchaseOrdersList = ({ orders, loading, onRefresh, onRowClick, onFeedback
 
   return (
     <div className="table-container">
-      <table className="table">
+      <table className="table shop-table">
         <thead>
           <tr>
             <th>Order ID</th>
@@ -288,18 +296,20 @@ const PurchaseOrdersList = ({ orders, loading, onRefresh, onRowClick, onFeedback
             <tr
               key={order.id}
               className="table-row-clickable"
+              tabIndex={0}
+              onKeyDown={event => {if(event.key==='Enter' && event.target===event.currentTarget) onRowClick(order.id)}}
               onClick={() => onRowClick(order.id)}
             >
-              <td>
+              <td data-label="Order ID">
                 <strong>PO-{order.id}</strong>
               </td>
-              <td>{order.supplier_name}</td>
-              <td>{formatDate(order.order_date)}</td>
-              <td>{order.items_count} items</td>
-              <td>
+              <td data-label="Supplier">{order.supplier_name}</td>
+              <td data-label="Date">{formatDate(order.order_date)}</td>
+              <td data-label="Items">{order.items_count} items</td>
+              <td data-label="Total Amount">
                 <strong>{formatCurrency(order.total_amount)}</strong>
               </td>
-              <td>
+              <td data-label="Status">
                 <span
                   className={`badge badge-${
                     order.status === 'received'
@@ -312,7 +322,7 @@ const PurchaseOrdersList = ({ orders, loading, onRefresh, onRowClick, onFeedback
                   {order.status}
                 </span>
               </td>
-              <td>
+              <td data-label="Payment">
                 <span
                   className={`badge badge-${
                     order.payment_status === 'paid'
@@ -330,7 +340,7 @@ const PurchaseOrdersList = ({ orders, loading, onRefresh, onRowClick, onFeedback
                   </div>
                 )}
               </td>
-              <td>
+              <td data-label="Actions">
                 {order.status === 'pending' && (
                   <button
                     className="btn btn-sm btn-primary"
@@ -437,11 +447,11 @@ const PurchaseDetailModal = ({ orderId, onClose, onUpdate, onFeedback }) => {
   }, []);
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <ShopDialog onClose={onClose} dismissOutside>
       <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>{order ? `PO-${order.id}` : 'Purchase Order'}</h2>
-          <button className="btn-icon" onClick={onClose}>
+          <h2 id="shop-dialog-title">{order ? `PO-${order.id}` : 'Purchase Order'}</h2>
+          <button aria-label="Close dialog" className="btn-icon" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -501,7 +511,7 @@ const PurchaseDetailModal = ({ orderId, onClose, onUpdate, onFeedback }) => {
               <div className="detail-section">
                 <h4>Order Items ({order.items?.length || 0})</h4>
                 <div className="table-container table-container-borderless">
-                  <table className="table">
+                  <table className="table shop-table">
                     <thead>
                       <tr>
                         <th>Item</th>
@@ -513,10 +523,10 @@ const PurchaseDetailModal = ({ orderId, onClose, onUpdate, onFeedback }) => {
                     <tbody>
                       {(order.items || []).map((item, idx) => (
                         <tr key={idx}>
-                          <td><strong>{item.item_name}</strong></td>
-                          <td>{item.quantity}</td>
-                          <td>{formatCurrency(item.unit_price)}</td>
-                          <td><strong>{formatCurrency(item.amount)}</strong></td>
+                          <td data-label="Item"><strong>{item.item_name}</strong></td>
+                          <td data-label="Quantity">{item.quantity}</td>
+                          <td data-label="Unit Price">{formatCurrency(item.unit_price)}</td>
+                          <td data-label="Amount"><strong>{formatCurrency(item.amount)}</strong></td>
                         </tr>
                       ))}
                     </tbody>
@@ -616,7 +626,7 @@ const PurchaseDetailModal = ({ orderId, onClose, onUpdate, onFeedback }) => {
           </div>
         )}
       </div>
-    </div>
+    </ShopDialog>
   );
 };
 
@@ -662,11 +672,11 @@ const SupplierDetailModal = ({ supplierId, onClose }) => {
   }, []);
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <ShopDialog onClose={onClose} dismissOutside>
       <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>{supplier?.company_name || 'Supplier Details'}</h2>
-          <button className="btn-icon" onClick={onClose}>
+          <h2 id="shop-dialog-title">{supplier?.company_name || 'Supplier Details'}</h2>
+          <button aria-label="Close dialog" className="btn-icon" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -730,7 +740,7 @@ const SupplierDetailModal = ({ supplierId, onClose }) => {
                   <p className="text-muted">No purchases from this supplier yet.</p>
                 ) : (
                   <div className="table-container table-container-borderless">
-                    <table className="table">
+                    <table className="table shop-table">
                       <thead>
                         <tr>
                           <th>Order</th>
@@ -743,15 +753,15 @@ const SupplierDetailModal = ({ supplierId, onClose }) => {
                       <tbody>
                         {purchaseOrders.map((po) => (
                           <tr key={po.id}>
-                            <td><strong>PO-{po.id}</strong></td>
-                            <td className="text-muted">{formatDate(po.order_date)}</td>
-                            <td>{formatCurrency(po.total_amount)}</td>
-                            <td>
+                            <td data-label="Order"><strong>PO-{po.id}</strong></td>
+                            <td data-label="Date" className="text-muted">{formatDate(po.order_date)}</td>
+                            <td data-label="Amount">{formatCurrency(po.total_amount)}</td>
+                            <td data-label="Status">
                               <span className={`badge badge-${po.status === 'received' ? 'green' : po.status === 'pending' ? 'orange' : 'red'}`}>
                                 {po.status}
                               </span>
                             </td>
-                            <td>
+                            <td data-label="Payment">
                               <span className={`badge badge-${po.payment_status === 'paid' ? 'green' : po.payment_status === 'partial' ? 'orange' : 'red'}`}>
                                 {po.payment_status}
                               </span>
@@ -769,7 +779,7 @@ const SupplierDetailModal = ({ supplierId, onClose }) => {
                 <div className="detail-section">
                   <h4>Payment History ({payments.length})</h4>
                   <div className="table-container table-container-borderless">
-                    <table className="table">
+                    <table className="table shop-table">
                       <thead>
                         <tr>
                           <th>Date</th>
@@ -780,9 +790,9 @@ const SupplierDetailModal = ({ supplierId, onClose }) => {
                       <tbody>
                         {payments.map((p) => (
                           <tr key={p.id}>
-                            <td className="text-muted">{p.date ? formatDate(p.date) : '-'}</td>
-                            <td><strong className="text-success">{formatCurrency(p.amount)}</strong></td>
-                            <td><span className="badge badge-blue">{p.method || 'N/A'}</span></td>
+                            <td data-label="Date" className="text-muted">{p.date ? formatDate(p.date) : '-'}</td>
+                            <td data-label="Amount"><strong className="text-success">{formatCurrency(p.amount)}</strong></td>
+                            <td data-label="Method"><span className="badge badge-blue">{p.method || 'N/A'}</span></td>
                           </tr>
                         ))}
                       </tbody>
@@ -798,7 +808,7 @@ const SupplierDetailModal = ({ supplierId, onClose }) => {
           <button className="btn btn-secondary" onClick={onClose}>Close</button>
         </div>
       </div>
-    </div>
+    </ShopDialog>
   );
 };
 
@@ -830,11 +840,11 @@ const AddSupplierModal = ({ onClose, onSuccess }) => {
   };
 
   return (
-    <div className="modal-overlay">
+    <ShopDialog onClose={onClose}>
       <div className="modal">
         <div className="modal-header">
-          <h2>Add New Supplier</h2>
-          <button className="btn-icon" onClick={onClose}>
+          <h2 id="shop-dialog-title">Add New Supplier</h2>
+          <button aria-label="Close dialog" className="btn-icon" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -935,7 +945,7 @@ const AddSupplierModal = ({ onClose, onSuccess }) => {
           </div>
         </form>
       </div>
-    </div>
+    </ShopDialog>
   );
 };
 
@@ -1100,11 +1110,11 @@ const AddPurchaseModal = ({ suppliers, onClose, onSuccess, onFeedback }) => {
   const noResults = showDropdown && searchTerm.trim() && filteredItems.length === 0;
 
   return (
-    <div className="modal-overlay">
+    <ShopDialog onClose={onClose}>
       <div className="modal modal-xwide">
         <div className="modal-header">
-          <h2>Create Purchase Order</h2>
-          <button className="btn-icon" onClick={onClose}>
+          <h2 id="shop-dialog-title">Create Purchase Order</h2>
+          <button aria-label="Close dialog" className="btn-icon" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -1320,7 +1330,7 @@ const AddPurchaseModal = ({ suppliers, onClose, onSuccess, onFeedback }) => {
           </div>
         </form>
       </div>
-    </div>
+    </ShopDialog>
   );
 };
 

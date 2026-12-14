@@ -1,3 +1,5 @@
+import ShopDialog from "../components/ShopDialog";
+import { Link } from "react-router-dom";
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -42,10 +44,9 @@ const Inventory = () => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState(() => {
-    const initial = searchParams.get('filter');
-    return ['all', 'low-stock', 'out-of-stock'].includes(initial) ? initial : 'all';
-  });
+  const selected = searchParams.get("filter");
+  const filter = ["available","low-stock","out-of-stock"].includes(selected) ? selected : "all";
+  const setFilter = value => setSearchParams(value==="all"?{}:{filter:value});
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState(DEFAULT_SORT);
   const [currentPage, setCurrentPage] = useState(1);
@@ -58,21 +59,6 @@ const Inventory = () => {
     loadInventory();
     loadCategories();
   }, []);
-
-  useEffect(() => {
-    const urlFilter = searchParams.get('filter');
-    const normalizedFilter = ['all', 'low-stock', 'out-of-stock'].includes(urlFilter) ? urlFilter : 'all';
-
-    setFilter((previousFilter) => (previousFilter === normalizedFilter ? previousFilter : normalizedFilter));
-  }, [searchParams]);
-
-  useEffect(() => {
-    if (filter === 'all') {
-      setSearchParams({}, { replace: true });
-    } else {
-      setSearchParams({ filter }, { replace: true });
-    }
-  }, [filter, setSearchParams]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -145,6 +131,7 @@ const Inventory = () => {
       const itemStock = Number(item.current_stock || 0);
       const matchesFilter =
         filter === 'all'
+        || (filter === 'available' && !item.is_low_stock && itemStock > 0)
         || (filter === 'low-stock' && item.is_low_stock && itemStock > 0)
         || (filter === 'out-of-stock' && itemStock <= 0);
 
@@ -234,65 +221,27 @@ const Inventory = () => {
     <div className="inventory-page page-shell">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Inventory Management</h1>
-          <p className="page-subtitle">Monitor stock levels and track movements</p>
+          <h1 className="page-title">Stock register</h1>
+
         </div>
+        <div className="day-actions"><Link to="/purchases">Restock</Link>
         <button className="btn btn-primary" onClick={() => setShowAddModal(true)}>
           <Plus size={18} />
-          Add New Item
-        </button>
-      </div>
-
-      <div className="inventory-stats">
-        <div className="stat-box">
-          <div className="stat-icon stat-icon-blue">
-            <Package size={24} />
-          </div>
-          <div>
-            <div className="stat-label">Total Items</div>
-            <div className="stat-number">{items.length}</div>
-          </div>
-        </div>
-        <div className="stat-box">
-          <div className="stat-icon stat-icon-yellow">
-            <AlertTriangle size={24} />
-          </div>
-          <div>
-            <div className="stat-label">Low Stock</div>
-            <div className="stat-number text-warning">{lowStockCount}</div>
-          </div>
-        </div>
-        <div className="stat-box">
-          <div className="stat-icon stat-icon-red">
-            <Package size={24} />
-          </div>
-          <div>
-            <div className="stat-label">Out of Stock</div>
-            <div className="stat-number text-danger">{outOfStockCount}</div>
-          </div>
-        </div>
+          Add item
+        </button></div>
       </div>
 
       <div className="inventory-controls">
         <div className="filter-buttons">
-          <button
-            className={`filter-btn ${filter === 'all' ? 'filter-btn-active' : ''}`}
-            onClick={() => setFilter('all')}
-          >
-            All Items
-          </button>
-          <button
-            className={`filter-btn ${filter === 'low-stock' ? 'filter-btn-active' : ''}`}
-            onClick={() => setFilter('low-stock')}
-          >
-            Low Stock
-          </button>
-          <button
-            className={`filter-btn ${filter === 'out-of-stock' ? 'filter-btn-active' : ''}`}
-            onClick={() => setFilter('out-of-stock')}
-          >
-            Out of Stock
-          </button>
+          {[
+            ['all','All',items.length],
+            ['available','In stock',items.length-lowStockCount-outOfStockCount],
+            ['low-stock','Low stock',lowStockCount],
+            ['out-of-stock','Out of stock',outOfStockCount]
+          ].map(([value,label,count])=>
+            <button key={value} aria-pressed={filter===value}
+              className={filter===value?'filter-btn filter-btn-active':'filter-btn'}
+              onClick={()=>setFilter(value)}>{label} <b>{count}</b></button>)}
         </div>
         <div className="search-box">
           <Search size={18} />
@@ -322,6 +271,18 @@ const Inventory = () => {
         />
       ) : (
         <>
+          <div className="stock-sort">
+            <label htmlFor="stock-order">Sort by</label>
+            <select id="stock-order" value={sortConfig.key} onChange={e=>toggleSort(e.target.value)}>
+              <option value="name">Item name</option><option value="sku">SKU</option>
+              <option value="category">Category</option><option value="current_stock">Current stock</option>
+              <option value="min_stock_threshold">Minimum stock</option><option value="purchase_price">Purchase price</option>
+              <option value="selling_price">Selling price</option><option value="last_sale_date">Last sale</option>
+            </select>
+            <button className="btn btn-secondary" onClick={()=>toggleSort(sortConfig.key)} aria-label="Reverse sort order">
+              {sortConfig.direction==="asc"?"Ascending":"Descending"}
+            </button>
+          </div>
           <div className="table-toolbar">
             <div className="table-meta">
               Showing {visibleStart}-{visibleEnd} of {totalRows} items
@@ -344,7 +305,7 @@ const Inventory = () => {
           </div>
 
           <div className="table-container">
-            <table className="table">
+            <table className="table shop-table">
               <thead>
                 <tr>
                   <th>
@@ -393,34 +354,34 @@ const Inventory = () => {
               <tbody>
                 {paginatedItems.map((item) => (
                   <tr key={item.id} className={Number(item.current_stock || 0) <= 0 ? 'out-of-stock' : ''}>
-                    <td>
+                    <td data-label="Item Name">
                       <strong>{item.name}</strong>
                       {item.is_low_stock && Number(item.current_stock || 0) > 0 && (
                         <span className="badge badge-orange inventory-status-badge">
-                          Low
+                          Low stock
                         </span>
                       )}
                       {Number(item.current_stock || 0) <= 0 && (
                         <span className="badge badge-red inventory-status-badge">
-                          Out
+                          Out of stock
                         </span>
                       )}
                     </td>
-                    <td className="text-muted">{item.sku}</td>
-                    <td>{item.category}</td>
-                    <td>
-                      <span className={item.is_low_stock ? 'text-warning' : Number(item.current_stock || 0) <= 0 ? 'text-danger' : ''}>
+                    <td data-label="SKU" className="text-muted">{item.sku}</td>
+                    <td data-label="Category">{item.category}</td>
+                    <td data-label="Current Stock">
+                      <span className={Number(item.current_stock || 0) <= 0 ? 'text-danger' : item.is_low_stock ? 'text-warning' : ''}>
                         {item.current_stock} {item.unit}
                       </span>
                     </td>
-                    <td className="text-muted">{item.min_stock_threshold} {item.unit}</td>
-                    <td>{formatCurrency(item.purchase_price)}</td>
-                    <td className="text-success">{formatCurrency(item.selling_price)}</td>
-                    <td className="text-muted">
+                    <td data-label="Min Threshold" className="text-muted">{item.min_stock_threshold} {item.unit}</td>
+                    <td data-label="Purchase Price">{formatCurrency(item.purchase_price)}</td>
+                    <td data-label="Selling Price" className="text-success">{formatCurrency(item.selling_price)}</td>
+                    <td data-label="Last Sale" className="text-muted">
                       {item.last_sale_date ? formatDate(item.last_sale_date) : 'Never'}
                     </td>
-                    <td>
-                      <button className="btn-icon btn-sm" onClick={() => handleEditItem(item)}>
+                    <td data-label="Actions">
+                      <button className="btn-icon btn-sm" aria-label={"Edit "+item.name} onClick={() => handleEditItem(item)}>
                         <Edit2 size={16} />
                       </button>
                     </td>
@@ -526,11 +487,11 @@ const AddItemModal = ({ categories, onClose, onSuccess }) => {
   };
 
   return (
-    <div className="modal-overlay">
+    <ShopDialog onClose={onClose}>
       <div className="modal">
         <div className="modal-header">
-          <h2>Add New Item</h2>
-          <button className="btn-icon" onClick={onClose}>
+          <h2 id="shop-dialog-title">Add New Item</h2>
+          <button aria-label="Close dialog" className="btn-icon" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -682,7 +643,7 @@ const AddItemModal = ({ categories, onClose, onSuccess }) => {
           </div>
         </form>
       </div>
-    </div>
+    </ShopDialog>
   );
 };
 
@@ -724,11 +685,11 @@ const EditItemModal = ({ item, categories, onClose, onSuccess }) => {
   };
 
   return (
-    <div className="modal-overlay">
+    <ShopDialog onClose={onClose}>
       <div className="modal">
         <div className="modal-header">
-          <h2>Edit Item</h2>
-          <button className="btn-icon" onClick={onClose}>
+          <h2 id="shop-dialog-title">Edit Item</h2>
+          <button aria-label="Close dialog" className="btn-icon" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -880,7 +841,7 @@ const EditItemModal = ({ item, categories, onClose, onSuccess }) => {
           </div>
         </form>
       </div>
-    </div>
+    </ShopDialog>
   );
 };
 

@@ -67,6 +67,14 @@ public class ForecastService {
         // Build decision
         ItemDecisionResponse res = new ItemDecisionResponse();
 
+        res.setAvailable(forecast.getAvailable());
+        res.setHorizon(forecast.getHorizon());
+        res.setDataThrough(forecast.getDataThrough());
+        res.setHistory(forecast.getHistory());
+        res.setUnit(item.getUnit());
+        if (forecast.getForecast() != null) {
+            res.setPredictions(forecast.getForecast().stream().map(ForecastResponse.ForecastPoint::getYhat).toList());
+        }
         res.setItemId(item.getId());
         res.setItemName(item.getName());
         double dailySale = Math.round(avgDaily * 100.0) / 100.0;
@@ -74,13 +82,18 @@ public class ForecastService {
         res.setStock(stock);
 
         // Edge case
-        if (avgDaily <= 0.01) {
+        if (Boolean.FALSE.equals(forecast.getAvailable()) || (forecast.getAvailable() == null && avgDaily == 0)) {
             res.setDaysLeft(0);
             res.setAction("NO_DATA");
             res.setMessage("Not enough sales data yet");
             return res;
         }
 
+        if (avgDaily == 0) {
+            res.setAction("ZERO");
+            res.setMessage("No demand forecast for this period");
+            return res;
+        }
         double daysLeft = stock / avgDaily;
         res.setDaysLeft(Math.round(daysLeft * 10.0) / 10.0);
 

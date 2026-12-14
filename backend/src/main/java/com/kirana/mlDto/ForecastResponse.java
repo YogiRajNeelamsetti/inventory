@@ -32,6 +32,11 @@ import lombok.Data;
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ForecastResponse {
+    private Boolean available;
+    private Integer horizon;
+    @com.fasterxml.jackson.annotation.JsonProperty("data_through")
+    private String dataThrough;
+    private java.util.List<Double> history;
 
     private List<ForecastPoint> forecast;
 

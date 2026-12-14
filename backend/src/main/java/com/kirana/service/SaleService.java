@@ -178,6 +178,16 @@ public class SaleService {
                 return Map.of("sale", dto, "items", items);
         }
 
+        private static String checkoutHash(SaleDto dto) {
+                try {
+                        byte[] body = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(dto);
+                        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(body);
+                        return java.util.HexFormat.of().formatHex(digest);
+                } catch (java.io.IOException | java.security.NoSuchAlgorithmException ex) {
+                        throw new IllegalStateException("Cannot fingerprint checkout", ex);
+                }
+        }
+
         @Transactional
         public SaleDto createSale(SaleDto dto, Long retailerId) {
                 if (dto.getItems() == null || dto.getItems().isEmpty()) {
@@ -187,7 +197,23 @@ public class SaleService {
                         throw new ValidationException("Final amount must be non-negative");
                 }
 
+                String hash = null;
+                if (dto.getCheckoutKey() != null) {
+                        hash = checkoutHash(dto);
+                        saleRepository.lockCheckout(retailerId);
+                        Sale prior = saleRepository.findByRetailerIdAndCheckoutKey(retailerId, dto.getCheckoutKey())
+                                        .orElse(null);
+                        if (prior != null) {
+                                if (!hash.equals(prior.getCheckoutHash())) {
+                                        throw new com.kirana.exception.ConflictException("Checkout already used for a different bill");
+                                }
+                                return getSaleById(prior.getId(), retailerId);
+                        }
+                }
+
                 Sale sale = Sale.builder()
+                                .checkoutKey(dto.getCheckoutKey())
+                                .checkoutHash(hash)
                                 .retailerId(retailerId)
                                 .customerId(dto.getCustomerId())
                                 .totalAmount(dto.getTotalAmount())
@@ -200,6 +226,7 @@ public class SaleService {
                                 .items(new ArrayList<>())
                                 .build();
 
+                List<InventoryTransaction> movements = new ArrayList<>();
                 for (SaleDto.SaleItemDto itemDto : dto.getItems()) {
                         Item item = itemRepository
                                         .findByIdAndRetailerIdAndDeletedAtIsNullForUpdate(itemDto.getItemId(),
@@ -228,12 +255,20 @@ public class SaleService {
                                         .build();
                         sale.getItems().add(saleItem);
 
-                        item.setCurrentStock(item.getCurrentStock().subtract(itemDto.getQuantity()));
+                        BigDecimal previousStock = item.getCurrentStock();
+                        item.setCurrentStock(previousStock.subtract(itemDto.getQuantity()));
+                        movements.add(InventoryTransaction.builder()
+                                        .retailerId(retailerId).itemId(item.getId())
+                                        .transactionType("SALE").referenceType("SALE")
+                                        .quantity(itemDto.getQuantity().negate())
+                                        .previousStock(previousStock).newStock(item.getCurrentStock()).build());
                         item.setLastSaleDate(LocalDateTime.now());
                         itemRepository.save(item);
                 }
 
                 Sale savedSale = saleRepository.save(sale);
+                movements.forEach(movement -> movement.setReferenceId(savedSale.getId()));
+                inventoryTransactionRepository.saveAll(movements);
                 Map<Long, String> itemNamesById = resolveItemNames(
                                 savedSale.getItems().stream().map(SaleItem::getItemId).distinct().toList(),
                                 retailerId);

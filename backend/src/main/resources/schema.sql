@@ -294,3 +294,20 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 INSERT INTO retailers (business_name, owner_name, email, password_hash, phone_number, address, gst_number, business_type)
 VALUES ('Sharma General Store', 'Rajesh Sharma', 'rajesh@example.com', '$2b$10$DOYiV3EAiQxH0HQsYQI4XO3SMTXo4IIdis5lyl2tvupObv0liwwwu', '9876543210', 'Shop 12, MG Road, Mumbai', '27AABCU9603R1ZM', 'kirana')
 ON CONFLICT (email) DO NOTHING;
+
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS checkout_key VARCHAR(64);
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS checkout_hash VARCHAR(64);
+CREATE UNIQUE INDEX IF NOT EXISTS sales_checkout_unique ON sales(retailer_id, checkout_key);
+
+CREATE TABLE IF NOT EXISTS reorder_drafts (
+ id BIGSERIAL PRIMARY KEY,
+ retailer_id BIGINT NOT NULL REFERENCES retailers(id),
+ request_key VARCHAR(64) NOT NULL,
+ original_payload TEXT NOT NULL,
+ payload TEXT NOT NULL,
+ version INTEGER NOT NULL DEFAULT 1,
+ order_id BIGINT REFERENCES purchase_orders(id),
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(retailer_id, request_key)
+);

@@ -27,11 +27,16 @@ def health():
 @app.get("/forecast/item/{item_id}")
 def forecast_item(item_id: int, days: int = 30, retailer_id: int = Query(...)):
     from database import fetch_item_sales
-    from forecast import run_forecast
+    from forecast import run_forecast, _sanitize_input
 
     df = fetch_item_sales(item_id, retailer_id)
     safe_days = max(1, min(days, 90))
     result = run_forecast(df, periods=safe_days)
+    clean = _sanitize_input(df)
+    result["available"] = not clean.empty
+    result["data_through"] = None if clean.empty else clean["ds"].max().date().isoformat()
+    result["horizon"] = safe_days
+    result["history"] = clean.tail(30)["y"].tolist()
     return result
 
 

@@ -30,6 +30,8 @@ public class PurchaseOrderService {
     private static final LocalDateTime ALL_TIME_START = LocalDate.of(1970, 1, 1).atStartOfDay();
     private static final LocalDateTime ALL_TIME_END = LocalDate.of(9999, 12, 31).atTime(LocalTime.MAX);
 
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderItemRepository purchaseOrderItemRepository;
     private final SupplierRepository supplierRepository;
@@ -147,6 +149,7 @@ public class PurchaseOrderService {
 
     @Transactional
     public PurchaseOrderDto createPurchaseOrder(PurchaseOrderDto dto, Long retailerId) {
+        jdbc.queryForList("select id from retailers where id=? for update", retailerId);
         supplierRepository.findByIdAndRetailerIdAndDeletedAtIsNull(dto.getSupplierId(), retailerId)
                 .orElseThrow(() -> new NotFoundException("Supplier not found"));
 
@@ -203,6 +206,8 @@ public class PurchaseOrderService {
 
     @Transactional
     public PurchaseOrderDto updatePurchaseOrderStatus(Long id, String status, Long retailerId) {
+        jdbc.queryForList("select id from retailers where id=? for update", retailerId);
+        jdbc.queryForList("select id from purchase_orders where id=? and retailer_id=? for update", id, retailerId);
         if (status == null
                 || (!status.equals("pending") && !status.equals("received") && !status.equals("cancelled"))) {
             throw new ValidationException("Invalid status. Allowed values: pending, received, cancelled");
@@ -232,7 +237,9 @@ public class PurchaseOrderService {
         order.setStatus(status);
 
         if ("received".equals(status) && "pending".equals(currentStatus)) {
+            order.getItems().sort(java.util.Comparator.comparing(PurchaseOrderItem::getItemId));
             for (PurchaseOrderItem poi : order.getItems()) {
+                jdbc.queryForList("select id from items where id=? and retailer_id=? for update", poi.getItemId(), retailerId);
                 Item item = itemRepository.findByIdAndRetailerIdAndDeletedAtIsNull(poi.getItemId(), retailerId)
                         .orElse(null);
                 if (item != null) {
@@ -285,7 +292,9 @@ public class PurchaseOrderService {
                 .toList();
     }
 
+    @Transactional
     public void deletePurchaseOrder(Long id, Long retailerId) {
+        jdbc.queryForList("select id from retailers where id=? for update", retailerId);
         PurchaseOrder order = purchaseOrderRepository.findByIdAndRetailerIdAndDeletedAtIsNull(id, retailerId)
                 .orElseThrow(() -> new NotFoundException("Purchase order not found"));
         order.setDeletedAt(LocalDateTime.now());

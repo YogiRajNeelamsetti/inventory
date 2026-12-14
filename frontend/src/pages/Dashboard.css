@@ -1,299 +1,170 @@
-.dashboard {
-  max-width: var(--layout-content-max);
+.daybook {
+  font-variant-numeric: tabular-nums;
 }
-
-.dashboard-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 2rem;
-}
-
-.page-title {
-  font-size: 2rem;
-  font-weight: 700;
-  margin: 0 0 0.5rem 0;
-  color: var(--color-text);
-}
-
-.page-subtitle {
-  color: var(--color-text-dim);
+.daybook h2 {
+  font: 600 1.18rem var(--font-body);
+  letter-spacing: -0.03em;
   margin: 0;
-  font-size: 1rem;
 }
-
-/* Stats Grid */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2rem;
-}
-
-.stat-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  transition: all 0.3s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--color-primary-dim), var(--color-accent));
-}
-
-.stat-card:hover {
-  box-shadow: var(--shadow-md);
-  border-color: var(--color-border);
-}
-
-.stat-header {
-  display: flex;
+.daybook a:not(.btn) {
+  display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.stat-icon-green {
-  background: var(--tone-success-bg);
-  color: var(--color-success);
-}
-
-.stat-icon-red {
-  background: var(--tone-danger-bg);
-  color: var(--color-danger);
-}
-
-.stat-icon-blue {
-  background: var(--tone-info-bg);
-  color: var(--color-info);
-}
-
-.stat-icon-yellow {
-  background: var(--tone-accent-bg);
-  color: var(--color-accent);
-}
-
-.stat-label {
-  font-family: var(--font-display);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-text-dim);
-}
-
-.stat-value {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--color-text);
-  margin-bottom: 0.5rem;
-  font-family: var(--font-display);
-}
-
-.stat-subtext {
-  font-size: 0.875rem;
-  color: var(--color-text-dim);
-}
-
-/* Dashboard Section */
-.dashboard-section {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  margin-bottom: 2rem;
-}
-
-.section-header {
-  margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.section-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
+  gap: 8px;
   color: var(--color-primary);
+  text-underline-offset: 4px;
 }
-
-/* Inventory Summary */
-.inventory-summary {
+.daybook .ledger {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
-}
-
-.summary-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.summary-label {
-  font-family: var(--font-display);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-text-dim);
-}
-
-.summary-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-text);
-  font-family: var(--font-display);
-}
-
-/* Alerts Grid */
-.alerts-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.alert-card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.25rem;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   background: var(--color-surface);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: left;
-  width: 100%;
+  border-block: 1px solid var(--color-border);
 }
-
-.alert-card:hover {
-  box-shadow: var(--shadow-sm);
+.ledger section {
+  padding: clamp(24px, 3vw, 46px);
 }
-
-.alert-warning {
-  border-color: var(--tone-warning-border);
+.ledger .takings {
+  background: #13473f;
+  color: #faf8eb;
 }
-
-.alert-warning:hover {
-  border-color: var(--color-warning);
-  background: var(--tone-warning-bg);
+.takings h2,
+.takings dt {
+  color: #c3ddd2;
 }
-
-.alert-danger {
-  border-color: var(--tone-danger-border);
+.takings strong {
+  display: block;
+  font:
+    500 clamp(2.4rem, 5vw, 5rem)/1.23 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
 }
-
-.alert-danger:hover {
-  border-color: var(--color-danger);
-  background: var(--tone-danger-bg);
+.daybook .takings a {
+  color: #ffd181;
 }
-
-.alert-info {
-  border-color: var(--tone-info-border);
+.ledger dl {
+  margin-bottom: 0;
 }
-
-.alert-info:hover {
-  border-color: var(--color-info);
-  background: var(--tone-info-bg);
-}
-
-.alert-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
+.takings dl {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: var(--color-elev-2);
+  gap: 18px;
+  flex-wrap: wrap;
+  border-top: 1px solid #ffffff40;
+  margin-top: 30px;
+  padding-top: 22px;
 }
-
-.alert-content {
+.takings dl div {
   flex: 1;
 }
-
-.alert-label {
-  font-size: 0.875rem;
-  color: var(--color-text-dim);
-  margin-bottom: 0.25rem;
-}
-
-.alert-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-text);
-  font-family: var(--font-display);
-}
-
-/* Payment Summary */
-.payment-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
-}
-
-.payment-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem;
-  background: var(--color-elev-1);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-}
-
-.payment-label {
-  font-family: var(--font-display);
-  font-size: 0.875rem;
+.ledger dd {
   font-weight: 600;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.takings dd {
+  font-size: clamp(1rem, 1.5vw, 1.3rem);
+}
+.receipt {
+  position: relative;
+  border-inline: 1px solid var(--color-border);
+}
+.receipt dl {
+  margin: 22px 0;
+}
+.receipt dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 9px 0;
+}
+.receipt dl div:last-child {
+  border-top: 1px dashed var(--color-border);
+  margin-top: 6px;
+  padding-top: 16px;
+}
+.receipt dd {
+  font: 600 1.04rem var(--font-body);
+}
+.receipt:after,
+.summary-panel > .card:after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  inset-inline: 0;
+  height: 9px;
+  background:
+    linear-gradient(135deg, var(--color-surface) 50%, transparent 51%) 0 0/16px 16px repeat-x,
+    linear-gradient(-135deg, var(--color-surface) 50%, transparent 51%) 0 0/16px 16px repeat-x;
+}
+.day-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(28px, 6vw, 92px);
+  margin-top: 48px;
+}
+.day-columns section {
+  border-top: 2px solid var(--color-text);
+  padding-top: 18px;
+}
+.day-columns h2 {
+  font: 600 1.7rem Georgia;
+  letter-spacing: -0.035em;
+  margin-bottom: 14px;
+}
+.day-columns p {
   color: var(--color-text-dim);
 }
-
-.payment-value {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--color-text);
-  font-family: var(--font-display);
+.stock-strip {
+  display: flex;
+  height: 10px;
+  margin: 18px 0 10px;
+  background: var(--color-border);
 }
-
-@media (max-width: 768px) {
-  .stats-grid {
+.stock-strip i {
+  background: #348576;
+}
+.stock-strip i:nth-child(2) {
+  background: #db9736;
+}
+.stock-strip i:last-child {
+  background: #bd4933;
+}
+.daybook .ledger-line {
+  width: 100%;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-border);
+  text-decoration: none;
+}
+.ledger-line b {
+  margin-left: auto;
+  color: var(--color-text);
+}
+.ledger-line svg {
+  transition: transform 0.16s;
+}
+.ledger-line:hover svg {
+  transform: translate(2px, -2px);
+}
+.day-columns .day-actions {
+  margin-top: 24px;
+  gap: 24px;
+}
+@media (max-width: 760px) {
+  .daybook .ledger,
+  .day-columns {
     grid-template-columns: 1fr;
   }
-
-  .alerts-grid {
-    grid-template-columns: 1fr;
+  .day-columns {
+    margin-top: 34px;
   }
-
-  .page-title {
-    font-size: 1.5rem;
+  .ledger section {
+    padding: 22px;
   }
-
-  .stat-value {
-    font-size: 1.5rem;
+  .takings dl {
+    gap: 14px;
+  }
+  .daybook .page-header {
+    align-items: flex-start;
   }
 }

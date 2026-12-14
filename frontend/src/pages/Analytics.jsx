@@ -1,5 +1,6 @@
+import {Link,useSearchParams} from "react-router-dom";
 // src/pages/Analytics.jsx
-import { useState, useEffect, useCallback } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import { TrendingUp, ShoppingCart, BarChart2, RefreshCw, Clock } from "lucide-react";
 import { getForecast, getRecommendations, getCategoryTrends } from "../services/mlApi";
 import { api } from "../services/api";
@@ -8,6 +9,8 @@ import "./Analytics.css";
 
 // ─── Action config ────────────────────────────────────────────────────────────
 const ACTION = {
+  ZERO: { tone: "warning", label: "Zero demand" },
+  NO_DATA: { tone: "warning", label: "Insufficient history" },
   BUY:    { tone: "success", label: "Buy"    },
   WATCH:  { tone: "warning", label: "Watch"  },
   REDUCE: { tone: "danger",  label: "Reduce" },
@@ -17,9 +20,9 @@ const ACTION = {
 const ac = (a) => ACTION[a?.toUpperCase()] || ACTION.WATCH;
 
 const TREND = {
-  RISING:  { tone: "success", label: "📈 Rising"  },
-  FALLING: { tone: "danger",  label: "📉 Falling" },
-  STABLE:  { tone: "warning", label: "➡ Stable"   },
+  RISING:  { tone: "success", label: "Rising"  },
+  FALLING: { tone: "danger",  label: "Falling" },
+  STABLE:  { tone: "warning", label: "Stable"   },
 };
 const tc = (t) => TREND[t?.toUpperCase()] || TREND.STABLE;
 
@@ -51,10 +54,39 @@ const getErrorMessage = (err, fallback = "Something went wrong. Please try again
 };
 
 // ─── Forecast decision card ───────────────────────────────────────────────────
+function SalesChart({d}) {
+  const canvas = useRef(null);
+  useEffect(() => {
+    const ctx = canvas.current.getContext("2d");
+    const values = [...d.history,...d.predictions];
+    const peak = Math.max(...values, 1);
+    const x = index => 8 + index * 784 / Math.max(1, values.length - 1);
+    const boundary = d.history.length - 1;
+    ctx.clearRect(0,0,800,180);
+    ctx.strokeStyle = getComputedStyle(canvas.current).color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x(boundary),0);
+    ctx.lineTo(x(boundary),180);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    for (const [first,last,dash] of [[0,boundary,[]],[boundary,values.length-1,[10,7]]]) {
+      ctx.beginPath();
+      ctx.setLineDash(dash);
+      for(let i=first;i<=last;i++) ctx.lineTo(x(i),170-160*values[i]/peak);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  },[d]);
+  return <figure><canvas ref={canvas} width="800" height="180" style={{width:"100%"}} aria-label="Recorded and predicted sales" role="img"/>
+    <figcaption>Solid · recorded through {d.data_through}　 Dashed · next {d.horizon} days ({d.unit || "units"})</figcaption></figure>;
+}
+
 function DecisionCard({ d }) {
+  const hasRunway = d.action !== "NO_DATA" && d.action !== "ZERO";
   const cfg = ac(d.action);
   const days = Math.round(d.days_left ?? 0);
-  const runwayTone = days > 14 ? "success" : days > 7 ? "warning" : "danger";
+  const runwayTone = days > 7 ? "success" : days >= 3 ? "warning" : "danger";
   const barPct = Math.min(100, Math.max(0, Math.round((days / 30) * 100)));
 
   return (
@@ -62,7 +94,7 @@ function DecisionCard({ d }) {
       <div className="an-decision-row">
         <div>
           <div className="an-decision-name">{d.item_name}</div>
-          <div className="an-decision-msg">💬 {d.message}</div>
+          <div className="an-decision-msg">{d.message}</div>
         </div>
         <span className={`an-action-pill an-tone-${cfg.tone}`}>
           {cfg.label}
@@ -71,20 +103,21 @@ function DecisionCard({ d }) {
 
       <div className="an-stat-row">
         <div className="an-stat-box">
-          <div className="an-stat-box-label">Daily Sales</div>
-          <div className="an-stat-box-val">{d.daily_sale ?? 0}</div>
+          <div className="an-stat-box-label">Per day</div>
+          <div className="an-stat-box-val">{d.action === "NO_DATA" ? "—" : d.daily_sale}</div>
         </div>
         <div className="an-stat-box">
-          <div className="an-stat-box-label">Current Stock</div>
+          <div className="an-stat-box-label">On hand</div>
           <div className="an-stat-box-val">{d.stock ?? 0}</div>
         </div>
         <div className="an-stat-box">
-          <div className="an-stat-box-label">Days Left</div>
-          <div className={`an-stat-box-val an-days-value an-tone-${runwayTone}`}>{days}</div>
+          <div className="an-stat-box-label">Days left</div>
+          <div className={`an-stat-box-val an-days-value an-tone-${runwayTone}`}>{hasRunway ? days : "—"}</div>
         </div>
       </div>
 
-      <div className="an-days-bar-wrap">
+      {d.available && d.history?.length > 0 && d.predictions?.length > 0 && <SalesChart d={d}/>}
+      {hasRunway && <div className="an-days-bar-wrap">
         <div className="an-days-bar-labels">
           <span>Stock runway</span>
           <span className={`an-days-remaining an-tone-${runwayTone}`}>{days} days remaining</span>
@@ -92,14 +125,16 @@ function DecisionCard({ d }) {
         <div className="an-days-bar">
           <div className={`an-days-fill an-tone-${runwayTone}`} style={{ "--an-fill-width": `${barPct}%` }}/>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
 export default function Analytics() {
-  const [tab, setTab] = useState("forecast");
+  const [params,setParams] = useSearchParams();
+  const tab = ["recs","trends"].includes(params.get("tab")) ? params.get("tab") : "forecast";
+  const setTab = tab => setParams({tab});
 
   const [items, setItems]       = useState([]);
   const [itemLoad, setItemLoad] = useState(false);
@@ -234,51 +269,29 @@ export default function Analytics() {
   const buyCount    = recs?.filter(r => r.action === "BUY").length    ?? "—";
   const watchCount  = recs?.filter(r => r.action === "WATCH").length  ?? "—";
   const reduceCount = recs?.filter(r => r.action === "REDUCE").length ?? "—";
-  const risingCount = trends?.filter(t => t.trend === "RISING").length ?? "—";
-  const totalCats   = trends?.length ?? "—";
   const recList     = !recs ? [] : filter === "ALL" ? recs : recs.filter(r => r.action === filter);
   const maxTrendMagnitude = trends?.length
     ? Math.max(...trends.map(t => Math.abs(Number(t.growth_rate) || 0)), 1)
     : 1;
   const activeUpdatedAt = updatedAt[tab];
 
-  const summaryCards = [
-    { icon: "📦", label: "Stock Days",        value: decision ? `${Math.round(decision.days_left)}d` : "—", note: decision?.item_name || "Select an item", tone: "primary" },
-    { icon: "🛒", label: "Items to Buy",      value: buyCount,    note: "High demand",       tone: "success" },
-    { icon: "👁", label: "Items to Watch",    value: watchCount,  note: "Monitor stock",     tone: "warning" },
-    { icon: "📉", label: "Reduce Stock",      value: reduceCount, note: "Demand falling",    tone: "danger"  },
-    { icon: "📈", label: "Rising Categories", value: `${risingCount}/${totalCats}`, note: trends?.[0]?.category || "—", tone: "accent" },
-  ];
-
   const recommendationSummary = [
-    { label: "🛒 Buy", count: buyCount, tone: "success" },
-    { label: "👁 Watch", count: watchCount, tone: "warning" },
-    { label: "📉 Reduce", count: reduceCount, tone: "danger" },
+    { label: "Buy", count: buyCount, tone: "success" },
+    { label: "Watch", count: watchCount, tone: "warning" },
+    { label: "Reduce", count: reduceCount, tone: "danger" },
   ];
 
   return (
     <div className="an-root page-shell">
 
-      <h1 className="an-title">ML Analytics</h1>
-      <p className="an-sub">AI-powered forecasts and smart recommendations for your shop</p>
-
-      {/* Summary strip */}
-      <div className="an-summary-grid">
-        {summaryCards.map(s => (
-          <div className={`an-summary-card an-tone-${s.tone}`} key={s.label}>
-            <div className="an-summary-icon">{s.icon}</div>
-            <div className="an-summary-label">{s.label}</div>
-            <div className="an-summary-value">{s.value}</div>
-            <div className="an-summary-note">{s.note}</div>
-          </div>
-        ))}
+      <div className="page-header"><h1 className="page-title">Demand forecast</h1>
+        <div className="day-actions"><Link to="/inventory">Check stock</Link><Link className="btn btn-primary" to="/purchases">Restock</Link></div>
       </div>
-
       {/* Main card */}
       <div className="an-card">
         <div className="an-card-header">
           <div className="an-card-title">
-            <BarChart2 size={18}/> ML Insights
+            <BarChart2 size={18}/> Sales outlook
           </div>
           <div className="an-header-actions">
             {activeUpdatedAt && <TimestampBadge timestamp={activeUpdatedAt} />}
@@ -385,9 +398,9 @@ export default function Analytics() {
                 <div className="an-filter-row">
                   {[
                     { key: "ALL",    label: "All"     },
-                    { key: "BUY",    label: "🛒 Buy"   },
-                    { key: "WATCH",  label: "👁 Watch" },
-                    { key: "REDUCE", label: "📉 Reduce" },
+                    { key: "BUY",    label: "Buy"   },
+                    { key: "WATCH",  label: "Watch" },
+                    { key: "REDUCE", label: "Reduce" },
                   ].map(f => (
                     <button key={f.key} className={`an-pill ${filter === f.key ? "active" : ""}`}
                       onClick={() => setFilter(f.key)}>

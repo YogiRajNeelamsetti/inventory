@@ -2,7 +2,7 @@ import { mockApi } from './mockData';
 
 const USE_MOCK_DATA = false;
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api');
 
 const REQUEST_TIMEOUT_MS = 30000;
 
@@ -55,7 +55,7 @@ const httpRequest = async (method, endpoint, data = null, options = {}) => {
 
     if (!response.ok) {
       const errorBody = await response.json().catch(() => null);
-      throw errorBody || new Error(`HTTP error! status: ${response.status}`);
+      throw Object.assign(errorBody || new Error(response.statusText), { httpStatus: response.status });
     }
 
     return response.json();
@@ -69,6 +69,13 @@ const httpRequest = async (method, endpoint, data = null, options = {}) => {
 };
 
 export const api = {
+  getReorders: days => httpRequest('GET','/reorders',{days}),
+  getReorderDrafts: () => httpRequest('GET','/reorders/drafts'),
+  getReorderDraft: id => httpRequest('GET','/reorders/drafts/'+id),
+  saveReorderDraft: data => httpRequest('POST','/reorders/drafts',data),
+  updateReorderDraft: (id,data) => httpRequest('PATCH','/reorders/drafts/'+id,data),
+  confirmReorderDraft: (id,data) => httpRequest('POST','/reorders/drafts/'+id+'/confirm',data),
+
   getDashboard: () => USE_MOCK_DATA
     ? mockApi.getDashboard()
     : httpRequest('GET', '/dashboard'),

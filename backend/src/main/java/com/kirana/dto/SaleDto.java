@@ -15,6 +15,8 @@ import java.util.List;
 @Builder
 public class SaleDto {
     private Long id;
+    @jakarta.validation.constraints.Pattern(regexp = "[A-Za-z0-9_-]{1,64}")
+    private String checkoutKey;
     private String billNumber;
     private Long customerId;
     private String customerName;

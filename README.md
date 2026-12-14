@@ -1,6 +1,8 @@
-# Kirana Shop Management System
+# RetailFlow | Inventory and billing for kirana stores
 
-A full-stack retail inventory and billing management application built for small Indian retail shops (kirana stores). The system handles inventory tracking, purchase orders, billing/sales, customer management, supplier management, and financial reporting through a modern web interface backed by a robust REST API.
+Follow a product from supplier purchase through checkout to the sales report. The React checkout keeps an unfinished bill in the current tab. Spring Boot protects stock during concurrent sales and recognizes duplicate checkout requests.
+
+For a demo, receive stock, create a bill, and compare the receipt with the remaining inventory. The backend integration tests cover two checkouts competing for the last unit.
 
 ---
 
@@ -702,3 +704,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
 # macOS/Linux
 export JAVA_HOME=/usr/lib/jvm/java-21
 ```
+
+## Deployment and verification
+
+See [deployment requirements and test commands](docs/deployment.md).

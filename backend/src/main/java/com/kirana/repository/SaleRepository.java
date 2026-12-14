@@ -12,6 +12,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface SaleRepository extends JpaRepository<Sale, Long> {
+    @Query(value = "SELECT id FROM retailers WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Long lockCheckout(@Param("id") Long id);
+
+    Optional<Sale> findByRetailerIdAndCheckoutKey(Long retailerId, String checkoutKey);
+
     List<Sale> findByRetailerIdAndDeletedAtIsNullOrderBySaleDateDesc(Long retailerId);
 
     Page<Sale> findByRetailerIdAndDeletedAtIsNullOrderBySaleDateDesc(Long retailerId, Pageable pageable);

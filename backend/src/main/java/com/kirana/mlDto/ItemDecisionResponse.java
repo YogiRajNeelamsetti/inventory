@@ -8,7 +8,14 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ItemDecisionResponse {
+    private Boolean available;
+    private Integer horizon;
+    @com.fasterxml.jackson.annotation.JsonProperty("data_through")
+    private String dataThrough;
+    private java.util.List<Double> history;
 
+    private String unit;
+    private java.util.List<Double> predictions;
     private Long itemId;
     private String itemName;
 

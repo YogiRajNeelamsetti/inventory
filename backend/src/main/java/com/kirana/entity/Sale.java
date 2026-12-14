@@ -20,6 +20,11 @@ public class Sale {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "checkout_key", length = 64)
+    private String checkoutKey;
+    @Column(name = "checkout_hash", length = 64)
+    private String checkoutHash;
+
     @Column(name = "retailer_id", nullable = false)
     private Long retailerId;
 

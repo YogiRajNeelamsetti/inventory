@@ -281,3 +281,21 @@
 .search-result-item-disabled:hover {
   background: transparent;
 }
+
+.billing-page { font-variant-numeric: tabular-nums; }
+.billing-page .cart-item { transition: background-color 180ms ease; }
+.billing-page .added { background: var(--color-primary-light); }
+.billing-page .cart-item-name { overflow-wrap:anywhere; }
+.billing-page .billing-notice { font-weight:600; }
+.billing-page .checkout-action { background:#305cb8; color:white; min-height:48px; }
+.billing-page .checkout-action:hover { background:#204797; }
+@media(max-width: 760px) {
+  .billing-page { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .billing-page .checkout-action:not(:disabled) {
+    position:fixed; bottom:calc(.85rem + env(safe-area-inset-bottom)); left:5%; width:90%; z-index:20;
+    box-shadow:0 4px 20px var(--color-overlay-soft);
+  }
+  .billing-page [inert] .checkout-action { visibility:hidden; }
+  .billing-page :focus {scroll-margin-bottom:6rem}
+}
+@media(prefers-reduced-motion:reduce){.billing-page *{transition:none!important;animation:none!important}}

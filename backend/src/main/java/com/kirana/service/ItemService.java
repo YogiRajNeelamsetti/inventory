@@ -23,7 +23,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ItemService {
 
-        private final ItemRepository itemRepository;
+        private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final ItemRepository itemRepository;
         private final InventoryTransactionRepository inventoryTransactionRepository;
 
         public List<ItemDto> getItems(Long retailerId) {
@@ -125,7 +126,9 @@ public class ItemService {
                 return toDto(itemRepository.save(item));
         }
 
+        @Transactional
         public ItemDto updateItem(Long id, ItemDto dto, Long retailerId) {
+                jdbc.queryForList("select id from retailers where id=? for update", retailerId);
                 Item item = itemRepository.findByIdAndRetailerIdAndDeletedAtIsNull(id, retailerId)
                                 .orElseThrow(() -> new NotFoundException("Item not found"));
                 item.setName(dto.getName());
@@ -142,7 +145,9 @@ public class ItemService {
                 return toDto(itemRepository.save(item));
         }
 
+        @Transactional
         public void deleteItem(Long id, Long retailerId) {
+                jdbc.queryForList("select id from retailers where id=? for update", retailerId);
                 Item item = itemRepository.findByIdAndRetailerIdAndDeletedAtIsNull(id, retailerId)
                                 .orElseThrow(() -> new NotFoundException("Item not found"));
                 item.setDeletedAt(LocalDateTime.now());
@@ -151,6 +156,7 @@ public class ItemService {
 
         @Transactional
         public ItemDto adjustStock(Long id, StockAdjustmentRequest request, Long retailerId) {
+                jdbc.queryForList("select id from retailers where id=? for update", retailerId);
                 Item item = itemRepository.findByIdAndRetailerIdAndDeletedAtIsNullForUpdate(id, retailerId)
                                 .orElseThrow(() -> new NotFoundException("Item not found"));
 

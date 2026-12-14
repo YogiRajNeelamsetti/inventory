@@ -32,3 +32,6 @@ yarn-error.log*
 # Vite
 dist-ssr
 *.local
+
+/test-results/
+/playwright-report/
